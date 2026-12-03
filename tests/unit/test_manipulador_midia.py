@@ -263,6 +263,49 @@ class TestAdaptadorMkvToolNixFFmpeg:
         )
         assert res == saida_esperada
 
+    def test_extrair_trilha_mp4_usa_mapeamento_relativo_legenda_ffmpeg(self, mocker, tmp_path):
+        """Contêiner não-MKV com trilhas extras antes da legenda deve mapear via 0:s:<indice_relativo>."""
+        mocker.patch.object(ManipuladorMkv, "_localizar_ffmpeg", return_value="ffmpeg.exe")
+        mocker.patch.object(
+            ManipuladorMkv,
+            "listar_trilhas",
+            return_value=[
+                TrilhaMidia(id=0, tipo="video", codec="AVC"),
+                TrilhaMidia(id=1, tipo="audio", idioma="jpn", codec="AAC"),
+                TrilhaMidia(id=2, tipo="data", codec="tmcd"),
+                TrilhaMidia(id=3, tipo="subtitles", idioma="eng", formato=".srt"),
+            ],
+        )
+        mock_run = mocker.patch(
+            "subprocess.run",
+            return_value=subprocess.CompletedProcess(args=["ffmpeg"], returncode=0),
+        )
+
+        destino = str(tmp_path / "out.srt")
+        res = ManipuladorMkv.extrair_trilha("video.mp4", 3, destino)
+
+        assert res == destino
+        cmd = mock_run.call_args[0][0]
+        idx_map = cmd.index("-map")
+        assert cmd[idx_map + 1] == "0:s:0"
+
+    def test_extrair_trilha_mp4_fallback_para_track_id_quando_sem_indice(self, mocker, tmp_path):
+        """Sem índice relativo resolvido, deve usar fallback -map 0:<track_id>."""
+        mocker.patch.object(ManipuladorMkv, "_localizar_ffmpeg", return_value="ffmpeg.exe")
+        mocker.patch.object(ManipuladorMkv, "listar_trilhas", return_value=[])
+        mock_run = mocker.patch(
+            "subprocess.run",
+            return_value=subprocess.CompletedProcess(args=["ffmpeg"], returncode=0),
+        )
+
+        destino = str(tmp_path / "out.srt")
+        res = ManipuladorMkv.extrair_trilha("video.mp4", 3, destino)
+
+        assert res == destino
+        cmd = mock_run.call_args[0][0]
+        idx_map = cmd.index("-map")
+        assert cmd[idx_map + 1] == "0:3"
+
 
 class TestIntegracaoProcessadorMkvComManipuladorMidia:
     """Testes de integração do ProcessadorMkv com a porta ManipuladorMidiaPort e Fake."""
@@ -379,3 +422,61 @@ class TestIntegracaoProcessadorMkvComManipuladorMidia:
         assert chamada[1] == caminhos_saida["legenda"]
         assert chamada[2] == caminhos_saida["video"]
         assert chamada[3] == "pt-br"
+
+    def test_integracao_orquestrador_mkv_completo_com_fake_midia(self, tmp_path, mocker):
+        """Integração E2E offline: OrquestradorTraducoes -> ProcessadorMkv -> ServicoTraducao -> embutir_legenda."""
+        import threading
+        from tradutor.cache import CacheTraducoes
+        from tradutor.contratos import ConfiguracaoPipeline
+        from tradutor.orquestrador import OrquestradorTraducoes
+
+        mkv_origem = tmp_path / "episodio.mkv"
+        mkv_origem.write_bytes(b"MKV_DUMMY")
+
+        trilhas = [
+            TrilhaMidia(id=0, tipo="video"),
+            TrilhaMidia(id=1, tipo="audio", idioma="jpn"),
+            TrilhaMidia(id=2, tipo="subtitles", idioma="eng", formato=".srt"),
+        ]
+        fake_midia = FakeManipuladorMidia(trilhas=trilhas)
+        fake_midia.conteudo_legenda_padrao = (
+            "1\n00:00:01,000 --> 00:00:02,500\nHello world\n"
+        )
+
+        mocker.patch.object(GerenciadorConfig, "check_dependencies", return_value=True)
+        mocker.patch(
+            "tradutor.tradutores.google.MotorTraducaoGoogle.translate",
+            side_effect=lambda texto, src_lang, dest_lang: f"[PT] {texto}",
+        )
+        db_temp = str(tmp_path / "cache_integracao.db")
+        mocker.patch(
+            "tradutor.orquestrador.CacheTraducoes",
+            side_effect=lambda *a, **kw: CacheTraducoes(db_path=db_temp),
+        )
+
+        orig_get_proc = FabricaProcessadores.get_processor
+
+        def _get_proc_fake(*args, **kwargs):
+            kwargs["manipulador_midia"] = fake_midia
+            kwargs["output_dir"] = str(tmp_path)
+            return orig_get_proc(*args, **kwargs)
+
+        mocker.patch.object(FabricaProcessadores, "get_processor", side_effect=_get_proc_fake)
+
+        concluido = threading.Event()
+        logs = []
+        orq = OrquestradorTraducoes()
+        orq.set_callbacks(
+            log_cb=logs.append,
+            progress_cb=lambda c, t: None,
+            ask_overwrite_cb=lambda _: True,
+            finish_cb=concluido.set,
+        )
+        cfg = ConfiguracaoPipeline(politica_sobrescrita="sobrescrever")
+        iniciado = orq.start([str(mkv_origem)], idioma_origem="auto", idioma_destino="pt", manter_legenda=False, config=cfg)
+
+        assert iniciado is True
+        assert concluido.wait(timeout=10.0)
+        assert len(fake_midia.chamadas_extrair_legenda) == 1
+        assert len(fake_midia.chamadas_embutir_legenda) == 1
+        assert os.path.isfile(str(tmp_path / "episodio_PT.mkv"))

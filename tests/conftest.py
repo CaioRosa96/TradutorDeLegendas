@@ -16,11 +16,12 @@ os.environ.setdefault(
 
 # Garante configuração automática de caminhos do Tcl/Tk em ambientes Windows
 if sys.platform == "win32":
-    try:
-        import ctypes
-        ctypes.cdll.msvcrt._setmaxstdio(2048)
-    except Exception:
-        pass
+    for crt_nome in ("ucrtbase", "msvcrt"):
+        try:
+            import ctypes
+            ctypes.CDLL(crt_nome)._setmaxstdio(2048)
+        except Exception:
+            pass
     tcl_path = os.path.join(sys.base_prefix, "tcl", "tcl8.6").replace("\\", "/")
     tk_path = os.path.join(sys.base_prefix, "tcl", "tk8.6").replace("\\", "/")
     if os.path.isdir(tcl_path):

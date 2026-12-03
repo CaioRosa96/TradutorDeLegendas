@@ -1099,5 +1099,94 @@ def test_v293_glossario_compila_regex_unica_preservando_golden_sha256(tmp_path):
     )
 
 
+# ---------------------------------------------------------------------------
+# 13. Regressões v2.9.4: E2E MKV sem deadlock, iniciar.bat e Interface Clássica
+# ---------------------------------------------------------------------------
+def test_v294_e2e_mkv_sem_deadlock_e_com_cache_isolado(tmp_path, mocker):
+    """test_mkv.py não pode setar _is_running=True antes de start() e deve isolar o cache SQLite."""
+    import importlib.util
+    from tradutor.cache import CacheTraducoes
+    from tradutor.estrategias.fabrica import FabricaProcessadores
+    from tradutor.manipulador_midia import FakeManipuladorMidia, TrilhaMidia
+
+    caminho_e2e = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../tests/e2e/test_mkv.py"))
+    fonte = Path(caminho_e2e).read_text(encoding="utf-8")
+
+    assert "model._is_running = True" not in fonte
+    assert "threading.Event" in fonte
+    assert "TemporaryDirectory" in fonte
+
+    spec = importlib.util.spec_from_file_location("e2e_test_mkv", caminho_e2e)
+    mod_e2e = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod_e2e)
+
+    mkv_fake = tmp_path / "VideoForTest.mkv"
+    mkv_fake.write_bytes(b"MKV_DUMMY")
+    fake_midia = FakeManipuladorMidia(
+        trilhas=[
+            TrilhaMidia(id=0, tipo="video"),
+            TrilhaMidia(id=1, tipo="subtitles", idioma="jpn", formato=".srt"),
+        ]
+    )
+    mocker.patch.object(GerenciadorConfig, "check_dependencies", return_value=True)
+    orig_get_proc = FabricaProcessadores.get_processor
+    mocker.patch.object(
+        FabricaProcessadores,
+        "get_processor",
+        side_effect=lambda *a, **kw: orig_get_proc(*a, **{**kw, "manipulador_midia": fake_midia}),
+    )
+
+    resultado = mod_e2e.rodar_teste_mkv(str(mkv_fake), idioma_origem_menu="eng", idioma_destino="pt")
+    assert resultado is True
+
+
+def test_v294_iniciar_bat_so_grava_req_cache_apos_pip_ok():
+    """iniciar.bat deve abortar com exit /b 1 se o pip falhar e nunca gravar .req_cache antes disso."""
+    caminho_bat = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../iniciar.bat"))
+    conteudo = Path(caminho_bat).read_text(encoding="utf-8", errors="ignore")
+
+    idx_fallback = conteudo.find("--trusted-host")
+    idx_copy = conteudo.find("venv\\.req_cache", idx_fallback)
+    assert idx_fallback != -1
+    assert idx_copy != -1
+
+    trecho_entre = conteudo[idx_fallback:idx_copy].lower()
+    assert "if errorlevel 1" in trecho_entre
+    assert "exit /b 1" in trecho_entre
+
+
+def test_v294_interface_classica_sem_efeito_colateral_no_import_e_multi_conteiner(mocker):
+    """interface_classica.py não deve executar set_appearance_mode no import e deve usar InfoVersao/multi-contêiner."""
+    import ast
+    from tradutor.interface_classica import InterfaceGrafica as InterfaceClassica
+
+    caminho_cls = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../tradutor/interface_classica.py"))
+    fonte = Path(caminho_cls).read_text(encoding="utf-8")
+    arvore = ast.parse(fonte)
+
+    chamadas_top_level = []
+    for no in arvore.body:
+        if isinstance(no, ast.Expr) and isinstance(no.value, ast.Call):
+            func = no.value.func
+            nome = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            chamadas_top_level.append(nome)
+
+    assert "set_appearance_mode" not in chamadas_top_level
+    assert "set_default_color_theme" not in chamadas_top_level
+    assert "InfoVersao.titulo_janela" in fonte
+    assert "SincronizadorModalThread" in fonte
+
+    mock_ask = mocker.patch("tradutor.interface_classica.filedialog.askopenfilenames", return_value=())
+    instancia = InterfaceClassica.__new__(InterfaceClassica)
+    instancia._select_files()
+
+    filetypes_passados = mock_ask.call_args.kwargs["filetypes"]
+    todos_padroes = " ".join(padrao for _, padrao in filetypes_passados)
+    assert "*.mp4" in todos_padroes
+    assert "*.webm" in todos_padroes
+    assert "*.avi" in todos_padroes
+    assert "*.wmv" in todos_padroes
+
+
 
 
