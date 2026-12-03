@@ -1,6 +1,5 @@
 import os
 import re
-import time
 import asyncio
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -11,15 +10,14 @@ from .config import GerenciadorConfig
 from .glossario import GerenciadorGlossario
 from .idiomas import Idiomas
 from .cache import CacheTraducoes
-from .contratos import LinhaProtegida, ResultadoTraducaoLinha
 from .tradutores import ExcecaoDisjuntorAberto
 
 
 class ServicoTraducao:
     """Serviço de tradução assíncrona de legendas via Google Translate.
 
-    Processa legendas em lotes concorrentes, com fallback sequencial
-    quando a API retorna quantidade inconsistente de linhas.
+    Processa legendas em lotes concorrentes, com cache em 2 níveis e fallback
+    sequencial quando a API retorna quantidade inconsistente de linhas.
     """
 
     def __init__(
@@ -48,7 +46,7 @@ class ServicoTraducao:
             habilitar_auto_alimentar=habilitar_auto_alimentar,
         )
         self._cache = cache if cache is not None else CacheTraducoes()
-        
+
         if engine is None:
             raise ValueError("Um motor de tradução (ITradutor) deve ser fornecido.")
         self._engine = engine
@@ -67,6 +65,41 @@ class ServicoTraducao:
     def _map_lang(iso_639_2):
         """Mapeia os códigos de idioma do MKV para o Google Translate."""
         return Idiomas.para_google(iso_639_2)
+
+    @staticmethod
+    def _eh_erro_disjuntor(exc: Exception) -> bool:
+        """Identifica de forma unificada exceções originadas pela abertura do Circuit Breaker."""
+        msg = str(exc).lower()
+        return isinstance(exc, ExcecaoDisjuntorAberto) or "circuit breaker" in msg or "disjuntor" in msg
+
+    @staticmethod
+    def _preparar_textos_lote(subs, lote_indices: list[int]) -> list[str]:
+        """Normaliza quebras de linha e preserva espaçamento em volta de \\N e \\n."""
+        textos = []
+        for idx in lote_indices:
+            texto = subs[idx].text.replace("\r\n", r"\N").replace("\n", r"\N")
+            texto = texto.replace(r"\N", " \\N ").replace(r"\n", " \\n ")
+            textos.append(texto)
+        return textos
+
+    @staticmethod
+    def _normalizar_linhas_traduzidas(texto: str, esperado: int) -> list[str]:
+        """Divide a resposta preservando linhas vazias intermediárias e removendo newline final extra."""
+        linhas = texto.split("\n")
+        if len(linhas) == esperado + 1 and not linhas[-1].strip():
+            linhas = linhas[:-1]
+        return linhas
+
+    def _avancar_progresso(self, pbar_lock, quantidade: int) -> None:
+        """Atualiza o contador global de linhas processadas de forma thread-safe."""
+        with pbar_lock:
+            self._linhas_processadas += quantidade
+            self._progress_callback(self._linhas_processadas, self._total_linhas)
+
+    def _restaurar_originais(self, subs, pares: list[tuple[int, str]]) -> None:
+        """Restaura e limpa quebras nos diálogos originais pendentes após erro ou cancelamento."""
+        for idx, texto_original in pares:
+            subs[idx].text = self._limpar_quebras(texto_original)
 
     def _salvar_cache_seguro(self, texto: str, src_lang: str, dest_lang: str, traducao: str) -> None:
         """Persiste uma tradução unitária no cache em modo best-effort sem abortar o lote."""
@@ -92,19 +125,166 @@ class ServicoTraducao:
         except Exception as e:
             self._logger(f"[Aviso] Falha ao gravar lote no cache local (ignorada): {e}")
 
+    async def _tentar_cache_nivel2(
+        self, loop, executor, lote_indices, textos_preparados, subs, pbar_lock, src_lang: str, dest_lang: str
+    ) -> tuple[bool, list]:
+        """Consulta cache individual por linha (Nível 2) e processa hits totais ou parciais."""
+        payloads_linhas = [
+            self._glossary.proteger(t, id_linha=idx)
+            for idx, t in zip(lote_indices, textos_preparados)
+        ]
+        chaves_linhas = [p.texto_mascarado for p in payloads_linhas]
+        cache_parcial = getattr(self._cache, "get_many", lambda *_: {})(chaves_linhas, src_lang, dest_lang)
+        if not isinstance(cache_parcial, dict) or not cache_parcial:
+            return False, payloads_linhas
+
+        if all(c in cache_parcial for c in chaves_linhas):
+            for idx, p_linha in zip(lote_indices, payloads_linhas):
+                r_rest = self._glossary.restaurar(cache_parcial[p_linha.texto_mascarado], p_linha)
+                subs[idx].text = self._limpar_quebras(r_rest.strip())
+            with self._lock_stats:
+                self._linhas_traduzidas_sucesso += len(lote_indices)
+            self._avancar_progresso(pbar_lock, len(lote_indices))
+            return True, payloads_linhas
+
+        pendentes = []
+        acertos_parciais = 0
+        for idx, p_linha in zip(lote_indices, payloads_linhas):
+            if p_linha.texto_mascarado in cache_parcial:
+                r_rest = self._glossary.restaurar(cache_parcial[p_linha.texto_mascarado], p_linha)
+                subs[idx].text = self._limpar_quebras(r_rest.strip())
+                acertos_parciais += 1
+            else:
+                pendentes.append((idx, p_linha))
+
+        if pendentes:
+            await self._traduzir_sublote_pendente(
+                loop, executor, lote_indices, pendentes, acertos_parciais, subs, src_lang, dest_lang
+            )
+            self._avancar_progresso(pbar_lock, len(lote_indices))
+            return True, payloads_linhas
+
+        return False, payloads_linhas
+
+    async def _traduzir_sublote_pendente(
+        self, loop, executor, lote_indices, pendentes, acertos_parciais: int, subs, src_lang: str, dest_lang: str
+    ) -> None:
+        """Traduz apenas as linhas inéditas de um lote parcialmente presente no cache."""
+        try:
+            sub_bloco = "\n".join(p.texto_mascarado for _, p in pendentes)
+            sub_trad = await loop.run_in_executor(
+                executor, self._engine.translate, sub_bloco, src_lang, dest_lang
+            )
+            sub_linhas = self._normalizar_linhas_traduzidas(sub_trad, len(pendentes))
+            if len(sub_linhas) == len(pendentes):
+                novos_lote = {}
+                for (idx, p_linha), linha_bruta in zip(pendentes, sub_linhas):
+                    r_rest = self._glossary.restaurar(linha_bruta, p_linha)
+                    f_limpa = self._limpar_quebras(r_rest.strip())
+                    subs[idx].text = f_limpa
+                    if not p_linha.possui_tokens and p_linha.texto_mascarado:
+                        novos_lote[p_linha.texto_mascarado] = f_limpa
+                self._salvar_lote_cache_seguro(novos_lote, src_lang, dest_lang)
+                with self._lock_stats:
+                    self._linhas_traduzidas_sucesso += len(lote_indices)
+                return
+        except Exception as e:
+            if self._eh_erro_disjuntor(e):
+                with self._lock_stats:
+                    self._disjuntor_disparado = True
+                    self._linhas_traduzidas_sucesso += acertos_parciais
+                self._restaurar_originais(subs, [(idx_p, p_p.texto_original) for idx_p, p_p in pendentes])
+                return
+
+        await self._executar_fallback_pendentes(
+            loop, executor, pendentes, acertos_parciais, subs, src_lang, dest_lang
+        )
+
+    async def _executar_fallback_pendentes(
+        self, loop, executor, pendentes, acertos_parciais: int, subs, src_lang: str, dest_lang: str
+    ) -> None:
+        """Executa fallback item a item apenas para as linhas pendentes preservando acertos prévios."""
+        with self._lock_stats:
+            self._linhas_traduzidas_sucesso += acertos_parciais
+
+        pausa = getattr(GerenciadorConfig, "PAUSA_FALLBACK_SEGUNDOS", 0.5)
+        for pos_p, (idx_pend, p_pend) in enumerate(pendentes):
+            if self._is_cancelled():
+                self._restaurar_originais(subs, [(i, p.texto_original) for i, p in pendentes[pos_p:]])
+                break
+            try:
+                r_pend = await loop.run_in_executor(
+                    executor, self._engine.translate, p_pend.texto_mascarado, src_lang, dest_lang
+                )
+            except Exception as e:
+                if self._eh_erro_disjuntor(e):
+                    with self._lock_stats:
+                        self._disjuntor_disparado = True
+                    self._restaurar_originais(subs, [(i, p.texto_original) for i, p in pendentes[pos_p:]])
+                    break
+                subs[idx_pend].text = self._limpar_quebras(p_pend.texto_original)
+                continue
+
+            if not p_pend.possui_tokens:
+                self._salvar_cache_seguro(p_pend.texto_mascarado, src_lang, dest_lang, r_pend)
+            r_rest_pend = self._glossary.restaurar(r_pend, p_pend)
+            subs[idx_pend].text = self._limpar_quebras(r_rest_pend)
+            with self._lock_stats:
+                self._linhas_traduzidas_sucesso += 1
+            await asyncio.sleep(pausa)
+
+    async def _executar_fallback_sequencial(
+        self, loop, executor, lote_indices, textos_preparados, subs, src_lang: str, dest_lang: str
+    ) -> None:
+        """Executa fallback linha a linha para o lote inteiro em caso de dessincronia."""
+        self._logger("[Aviso] Dessincronia no lote. Executando fallback sequencial...")
+        pausa = getattr(GerenciadorConfig, "PAUSA_FALLBACK_SEGUNDOS", 0.5)
+
+        for pos, (idx, texto) in enumerate(zip(lote_indices, textos_preparados)):
+            if self._is_cancelled():
+                self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:])))
+                break
+
+            payload_linha = self._glossary.proteger(texto, id_linha=idx)
+            texto_protegido = payload_linha.texto_mascarado
+            r = self._cache.get(texto_protegido, src_lang, dest_lang)
+            consultou_rede = False
+
+            if not r:
+                try:
+                    r = await loop.run_in_executor(
+                        executor, self._engine.translate, texto_protegido, src_lang, dest_lang
+                    )
+                    consultou_rede = True
+                except Exception as e:
+                    if self._eh_erro_disjuntor(e):
+                        with self._lock_stats:
+                            self._disjuntor_disparado = True
+                        self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:])))
+                        break
+                    subs[idx].text = self._limpar_quebras(texto)
+                    continue
+                if not payload_linha.possui_tokens:
+                    self._salvar_cache_seguro(texto_protegido, src_lang, dest_lang, r)
+
+            r_restaurado = self._glossary.restaurar(r, payload_linha)
+            subs[idx].text = self._limpar_quebras(r_restaurado)
+            with self._lock_stats:
+                self._linhas_traduzidas_sucesso += 1
+
+            if self._is_cancelled():
+                self._restaurar_originais(subs, list(zip(lote_indices[pos + 1:], textos_preparados[pos + 1:])))
+                break
+            if consultou_rede:
+                await asyncio.sleep(pausa)
+
     async def _traduzir_lote(self, executor, semaforo, lote_indices, subs, pbar_lock, src_lang="auto", dest_lang="pt"):
         """Traduz um lote de linhas de legenda de forma assíncrona."""
         if self._is_cancelled():
             return
 
         loop = asyncio.get_running_loop()
-
-        textos_preparados = []
-        for idx in lote_indices:
-            texto = subs[idx].text.replace("\r\n", r"\N").replace("\n", r"\N")
-            texto = texto.replace(r"\N", " \\N ").replace(r"\n", " \\n ")
-            textos_preparados.append(texto)
-
+        textos_preparados = self._preparar_textos_lote(subs, lote_indices)
         bloco = "\n".join(textos_preparados)
         payload_bloco = self._glossary.proteger(bloco, id_linha=0)
         bloco_protegido = payload_bloco.texto_mascarado
@@ -113,145 +293,29 @@ class ServicoTraducao:
             if self._is_cancelled():
                 return
             try:
-                # 1. Busca no Cache Local (Nível 1: Bloco Inteiro)
                 traduzido = self._cache.get(bloco_protegido, src_lang, dest_lang)
                 payloads_linhas = None
 
                 if not traduzido:
-                    # Nível 2: Verifica linhas cacheadas individualmente via get_many
-                    payloads_linhas = [
-                        self._glossary.proteger(t, id_linha=idx)
-                        for idx, t in zip(lote_indices, textos_preparados)
-                    ]
-                    chaves_linhas = [p.texto_mascarado for p in payloads_linhas]
-                    cache_parcial = getattr(self._cache, "get_many", lambda *_: {})(
-                        chaves_linhas, src_lang, dest_lang
+                    tratado_n2, payloads_linhas = await self._tentar_cache_nivel2(
+                        loop, executor, lote_indices, textos_preparados, subs, pbar_lock, src_lang, dest_lang
                     )
-                    if not isinstance(cache_parcial, dict):
-                        cache_parcial = {}
-
-                    if cache_parcial and all(c in cache_parcial for c in chaves_linhas):
-                        for idx, p_linha in zip(lote_indices, payloads_linhas):
-                            r_cached = cache_parcial[p_linha.texto_mascarado]
-                            r_rest = self._glossary.restaurar(r_cached, p_linha)
-                            subs[idx].text = self._limpar_quebras(r_rest.strip())
-                        with self._lock_stats:
-                            self._linhas_traduzidas_sucesso += len(lote_indices)
-                        with pbar_lock:
-                            self._linhas_processadas += len(lote_indices)
-                            self._progress_callback(self._linhas_processadas, self._total_linhas)
+                    if tratado_n2:
                         return
 
-                    if cache_parcial:
-                        pendentes = []
-                        acertos_parciais = 0
-                        for idx, p_linha in zip(lote_indices, payloads_linhas):
-                            if p_linha.texto_mascarado in cache_parcial:
-                                r_cached = cache_parcial[p_linha.texto_mascarado]
-                                r_rest = self._glossary.restaurar(r_cached, p_linha)
-                                subs[idx].text = self._limpar_quebras(r_rest.strip())
-                                acertos_parciais += 1
-                            else:
-                                pendentes.append((idx, p_linha))
-
-                        if pendentes:
-                            try:
-                                sub_bloco = "\n".join(p.texto_mascarado for _, p in pendentes)
-                                sub_trad = await loop.run_in_executor(
-                                    executor, self._engine.translate, sub_bloco, src_lang, dest_lang
-                                )
-                                sub_linhas = sub_trad.split("\n")
-                                if len(sub_linhas) == len(pendentes) + 1 and not sub_linhas[-1].strip():
-                                    sub_linhas = sub_linhas[:-1]
-                                if len(sub_linhas) == len(pendentes):
-                                    novos_lote = {}
-                                    for (idx, p_linha), linha_bruta in zip(pendentes, sub_linhas):
-                                        r_rest = self._glossary.restaurar(linha_bruta, p_linha)
-                                        f_limpa = self._limpar_quebras(r_rest.strip())
-                                        subs[idx].text = f_limpa
-                                        if not p_linha.possui_tokens and p_linha.texto_mascarado:
-                                            novos_lote[p_linha.texto_mascarado] = f_limpa
-                                    self._salvar_lote_cache_seguro(novos_lote, src_lang, dest_lang)
-                                    with self._lock_stats:
-                                        self._linhas_traduzidas_sucesso += len(lote_indices)
-                                    with pbar_lock:
-                                        self._linhas_processadas += len(lote_indices)
-                                        self._progress_callback(self._linhas_processadas, self._total_linhas)
-                                    return
-                            except ExcecaoDisjuntorAberto:
-                                with self._lock_stats:
-                                    self._disjuntor_disparado = True
-                                    self._linhas_traduzidas_sucesso += acertos_parciais
-                                for idx_pend, p_pend in pendentes:
-                                    subs[idx_pend].text = self._limpar_quebras(p_pend.texto_original)
-                                with pbar_lock:
-                                    self._linhas_processadas += len(lote_indices)
-                                    self._progress_callback(self._linhas_processadas, self._total_linhas)
-                                return
-                            except Exception as e:
-                                if "circuit breaker" in str(e).lower() or "disjuntor" in str(e).lower():
-                                    with self._lock_stats:
-                                        self._disjuntor_disparado = True
-                                        self._linhas_traduzidas_sucesso += acertos_parciais
-                                    for idx_pend, p_pend in pendentes:
-                                        subs[idx_pend].text = self._limpar_quebras(p_pend.texto_original)
-                                    with pbar_lock:
-                                        self._linhas_processadas += len(lote_indices)
-                                        self._progress_callback(self._linhas_processadas, self._total_linhas)
-                                    return
-
-                            # Fallback restrito apenas aos itens pendentes (preserva acertos_parciais)
-                            with self._lock_stats:
-                                self._linhas_traduzidas_sucesso += acertos_parciais
-                            for pos_p, (idx_pend, p_pend) in enumerate(pendentes):
-                                if self._is_cancelled():
-                                    for rem_idx, rem_p in pendentes[pos_p:]:
-                                        subs[rem_idx].text = self._limpar_quebras(rem_p.texto_original)
-                                    break
-                                try:
-                                    r_pend = await loop.run_in_executor(
-                                        executor, self._engine.translate, p_pend.texto_mascarado, src_lang, dest_lang
-                                    )
-                                except ExcecaoDisjuntorAberto:
-                                    with self._lock_stats:
-                                        self._disjuntor_disparado = True
-                                    for rem_idx, rem_p in pendentes[pos_p:]:
-                                        subs[rem_idx].text = self._limpar_quebras(rem_p.texto_original)
-                                    break
-                                except Exception:
-                                    subs[idx_pend].text = self._limpar_quebras(p_pend.texto_original)
-                                    continue
-                                if not p_pend.possui_tokens:
-                                    self._salvar_cache_seguro(p_pend.texto_mascarado, src_lang, dest_lang, r_pend)
-                                r_rest_pend = self._glossary.restaurar(r_pend, p_pend)
-                                subs[idx_pend].text = self._limpar_quebras(r_rest_pend)
-                                with self._lock_stats:
-                                    self._linhas_traduzidas_sucesso += 1
-                                pausa = getattr(GerenciadorConfig, "PAUSA_FALLBACK_SEGUNDOS", 0.5)
-                                await asyncio.sleep(pausa)
-
-                            with pbar_lock:
-                                self._linhas_processadas += len(lote_indices)
-                                self._progress_callback(self._linhas_processadas, self._total_linhas)
-                            return
-
-                    # 2. Se não existir, vai na Rede via Engine injetada
-                    traduzido = await loop.run_in_executor(executor, self._engine.translate, bloco_protegido, src_lang, dest_lang)
-                    # 3. Salva no Cache (best-effort se não contiver tokens sintetizados)
+                    traduzido = await loop.run_in_executor(
+                        executor, self._engine.translate, bloco_protegido, src_lang, dest_lang
+                    )
                     if not payload_bloco.possui_tokens:
                         self._salvar_cache_seguro(bloco_protegido, src_lang, dest_lang, traduzido)
-                    
-                traduzido_restaurado = self._glossary.restaurar(traduzido, payload_bloco)
-                
-                linhas_retornadas = traduzido_restaurado.split("\n")
-                if len(linhas_retornadas) == len(lote_indices) + 1 and not linhas_retornadas[-1].strip():
-                    linhas_retornadas = linhas_retornadas[:-1]
 
+                traduzido_restaurado = self._glossary.restaurar(traduzido, payload_bloco)
+                linhas_retornadas = self._normalizar_linhas_traduzidas(traduzido_restaurado, len(lote_indices))
                 frases_limpas = [self._limpar_quebras(f.strip()) for f in linhas_retornadas]
 
                 if len(frases_limpas) == len(lote_indices):
-                    for i, idx in enumerate(lote_indices):
-                        subs[idx].text = frases_limpas[i]
+                    for idx, frase_limpa in zip(lote_indices, frases_limpas):
+                        subs[idx].text = frase_limpa
                     with self._lock_stats:
                         self._linhas_traduzidas_sucesso += len(lote_indices)
                     if payloads_linhas:
@@ -262,58 +326,17 @@ class ServicoTraducao:
                         }
                         self._salvar_lote_cache_seguro(novos_individuais, src_lang, dest_lang)
                 else:
-                    self._logger("[Aviso] Dessincronia no lote. Executando fallback sequencial...")
-                    for pos, (idx, texto) in enumerate(zip(lote_indices, textos_preparados)):
-                        if self._is_cancelled():
-                            for rem_idx, rem_texto in zip(lote_indices[pos:], textos_preparados[pos:]):
-                                subs[rem_idx].text = self._limpar_quebras(rem_texto)
-                            break
-
-                        payload_linha = self._glossary.proteger(texto, id_linha=idx)
-                        texto_protegido = payload_linha.texto_mascarado
-
-                        r = self._cache.get(texto_protegido, src_lang, dest_lang)
-                        consultou_rede = False
-                        if not r:
-                            try:
-                                r = await loop.run_in_executor(
-                                    executor, self._engine.translate, texto_protegido, src_lang, dest_lang
-                                )
-                                consultou_rede = True
-                            except ExcecaoDisjuntorAberto:
-                                with self._lock_stats:
-                                    self._disjuntor_disparado = True
-                                for rem_idx, rem_texto in zip(lote_indices[pos:], textos_preparados[pos:]):
-                                    subs[rem_idx].text = self._limpar_quebras(rem_texto)
-                                break
-                            except Exception:
-                                subs[idx].text = self._limpar_quebras(texto)
-                                continue
-                            if not payload_linha.possui_tokens:
-                                self._salvar_cache_seguro(texto_protegido, src_lang, dest_lang, r)
-
-                        r_restaurado = self._glossary.restaurar(r, payload_linha)
-                        subs[idx].text = self._limpar_quebras(r_restaurado)
-                        with self._lock_stats:
-                            self._linhas_traduzidas_sucesso += 1
-                        if self._is_cancelled():
-                            for rem_idx, rem_texto in zip(lote_indices[pos + 1:], textos_preparados[pos + 1:]):
-                                subs[rem_idx].text = self._limpar_quebras(rem_texto)
-                            break
-                        if consultou_rede:
-                            pausa = getattr(GerenciadorConfig, "PAUSA_FALLBACK_SEGUNDOS", 0.5)
-                            await asyncio.sleep(pausa)
+                    await self._executar_fallback_sequencial(
+                        loop, executor, lote_indices, textos_preparados, subs, src_lang, dest_lang
+                    )
             except Exception as e:
-                if isinstance(e, ExcecaoDisjuntorAberto) or "circuit breaker" in str(e).lower() or "disjuntor" in str(e).lower():
+                if self._eh_erro_disjuntor(e):
                     with self._lock_stats:
                         self._disjuntor_disparado = True
                 self._logger(f"[Erro Crítico] Lote ignorado. Motivo: {e}")
-                for i, idx in enumerate(lote_indices):
-                    subs[idx].text = self._limpar_quebras(textos_preparados[i])
+                self._restaurar_originais(subs, list(zip(lote_indices, textos_preparados)))
 
-        with pbar_lock:
-            self._linhas_processadas += len(lote_indices)
-            self._progress_callback(self._linhas_processadas, self._total_linhas)
+        self._avancar_progresso(pbar_lock, len(lote_indices))
 
     async def pipeline(self, origem, destino, idioma_preferido="auto", idioma_destino="pt", idioma_origem=None) -> bool:
         """Pipeline completo: carrega legenda, traduz todos os lotes e salva.
@@ -334,7 +357,7 @@ class ServicoTraducao:
 
         src_efetivo = idioma_origem or idioma_preferido or "auto"
         src_lang = self._map_lang(src_efetivo)
-        
+
         self._logger(f"Carregando legendas de {os.path.basename(origem)}...")
         try:
             subs = pysubs2.load(origem)

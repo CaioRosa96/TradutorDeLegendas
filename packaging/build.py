@@ -21,7 +21,12 @@ def obter_pyinstaller_exec() -> str:
     return "pyinstaller"
 
 
-def compilar_alvo(alvo_script: str, nome_saida: str, modo_onefile: bool = False):
+def compilar_alvo(
+    alvo_script: str,
+    nome_saida: str,
+    modo_onefile: bool = False,
+    modo_console: bool = False,
+):
     """Executa a compilação de um alvo específico via PyInstaller."""
     pyinstaller = obter_pyinstaller_exec()
     locales_origem = os.path.join(DIRETORIO_RAIZ, "tradutor", "locales")
@@ -31,12 +36,13 @@ def compilar_alvo(alvo_script: str, nome_saida: str, modo_onefile: bool = False)
     script_alvo = os.path.join(DIRETORIO_RAIZ, alvo_script)
 
     modo_flag = "--onefile" if modo_onefile else "--onedir"
+    flag_janela = "--console" if modo_console else "--windowed"
 
     cmd = [
         pyinstaller,
         "--noconfirm",
         modo_flag,
-        "--windowed",
+        flag_janela,
         "--name", nome_saida,
         "--collect-data", "customtkinter",
         "--collect-data", "tkinterdnd2",
@@ -71,9 +77,9 @@ def main():
     parser = argparse.ArgumentParser(description="Automação de Build do Tradutor de Legendas (.exe)")
     parser.add_argument(
         "--alvo",
-        choices=["moderno", "classico", "todos"],
+        choices=["moderno", "classico", "cli", "todos"],
         default="todos",
-        help="Qual versão compilar (moderno, classico ou todos)"
+        help="Qual versão compilar (moderno, classico, cli ou todos)"
     )
     parser.add_argument(
         "--onefile",
@@ -84,12 +90,14 @@ def main():
 
     alvos = []
     if args.alvo in ("moderno", "todos"):
-        alvos.append(("TradutorLegendas26.py", "TradutorLegendas"))
+        alvos.append(("TradutorLegendas26.py", "TradutorLegendas", False))
     if args.alvo in ("classico", "todos"):
-        alvos.append(("TradutorLegendas26_Classico.py", "TradutorLegendas_Classico"))
+        alvos.append(("TradutorLegendas26_Classico.py", "TradutorLegendas_Classico", False))
+    if args.alvo == "cli":
+        alvos.append(("TradutorLegendas26.py", "TradutorLegendas_CLI", True))
 
-    for script, nome in alvos:
-        compilar_alvo(script, nome, modo_onefile=args.onefile)
+    for script, nome, modo_console in alvos:
+        compilar_alvo(script, nome, modo_onefile=args.onefile, modo_console=modo_console)
 
     print("\n[BUILD] Processo de empacotamento finalizado! Verifique a pasta 'dist/'.")
 

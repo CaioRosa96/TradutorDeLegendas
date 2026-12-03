@@ -8,7 +8,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 from enum import IntEnum
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 from .config import GerenciadorConfig
 from .contratos import ConfiguracaoPipeline
@@ -80,6 +80,259 @@ def construir_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _criar_resultado(
+    status: str,
+    exit_code: int,
+    input_path: str,
+    target_lang: str,
+    anime_title: Optional[str],
+    inicio_tempo: float,
+    *,
+    output_video_path: Optional[str] = None,
+    output_subtitle_path: Optional[str] = None,
+    source_lang_detected: Optional[str] = None,
+    glossary_terms_count: int = 0,
+    used_whisper_transcription: bool = False,
+    error_message: Optional[str] = None,
+) -> ResultadoExecucaoCli:
+    """Instancia ResultadoExecucaoCli calculando automaticamente a duracao decorrida."""
+    return ResultadoExecucaoCli(
+        status=status,
+        exit_code=exit_code,
+        input_path=input_path,
+        output_video_path=output_video_path,
+        output_subtitle_path=output_subtitle_path,
+        source_lang_detected=source_lang_detected,
+        target_lang=target_lang,
+        anime_title_used=anime_title,
+        glossary_terms_count=glossary_terms_count,
+        used_whisper_transcription=used_whisper_transcription,
+        elapsed_seconds=round(time.time() - inicio_tempo, 2),
+        error_message=error_message,
+    )
+
+
+def _validar_entrada(
+    args: argparse.Namespace,
+    input_path: str,
+    inicio_tempo: float,
+) -> tuple[str, str, bool] | ResultadoExecucaoCli:
+    """Valida idioma de destino, existencia do arquivo e identifica se e video."""
+    dest_norm = Idiomas.normalizar_destino(args.dest)
+    if not dest_norm:
+        suportados = ", ".join(Idiomas.DESTINOS_SUPORTADOS)
+        return _criar_resultado(
+            "ERRO_FATAL_ARQUIVO",
+            CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
+            input_path,
+            args.dest,
+            args.anime_title,
+            inicio_tempo,
+            error_message=f"Idioma de destino invalido: '{args.dest}'. Destinos suportados: {suportados}",
+        )
+
+    src_norm = Idiomas.para_google(args.src)
+    if not os.path.isfile(input_path):
+        return _criar_resultado(
+            "ERRO_FATAL_ARQUIVO",
+            CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=src_norm,
+            error_message=f"Arquivo de entrada inexistente: {input_path}",
+        )
+
+    ext = os.path.splitext(input_path)[1].lower()
+    is_video = ext in FabricaProcessadores.EXTENSOES_VIDEO
+    return src_norm, dest_norm, is_video
+
+
+def _validar_precondicoes_video(
+    input_path: str,
+    src_norm: str,
+    dest_norm: str,
+    args: argparse.Namespace,
+    inicio_tempo: float,
+) -> Optional[ResultadoExecucaoCli]:
+    """Verifica dependencias externas e trilhas disponiveis antes de processar videos."""
+    if not GerenciadorConfig.check_dependencies():
+        return _criar_resultado(
+            "DEPENDENCIA_AUSENTE",
+            CodigoSaidaCli.DEPENDENCIA_AUSENTE,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=src_norm,
+            error_message="MKVToolNix nao encontrado ou dependencias ausentes.",
+        )
+
+    if args.skip_if_target_exists:
+        try:
+            for lang in ManipuladorMkv.listar_idiomas_legendas([input_path]):
+                if Idiomas.para_google(lang) == dest_norm:
+                    return _criar_resultado(
+                        "IGNORADO_IDIOMA_EXISTENTE",
+                        CodigoSaidaCli.IGNORADO_IDIOMA_EXISTENTE,
+                        input_path,
+                        dest_norm,
+                        args.anime_title,
+                        inicio_tempo,
+                        output_video_path=input_path,
+                        source_lang_detected=lang,
+                    )
+        except Exception as e:
+            app_logger.warning(f"Falha ao checar trilhas existentes: {e}")
+
+    try:
+        sem_legenda = ManipuladorMkv.identificar_mkvs_sem_legenda([input_path])
+        if input_path in sem_legenda and not args.enable_whisper:
+            return _criar_resultado(
+                "SEM_LEGENDA_DISPONIVEL",
+                CodigoSaidaCli.SEM_LEGENDA_DISPONIVEL,
+                input_path,
+                dest_norm,
+                args.anime_title,
+                inicio_tempo,
+                source_lang_detected=src_norm,
+                error_message="O video nao possui legendas embutidas e Whisper esta desativado.",
+            )
+    except Exception as e:
+        app_logger.warning(f"Falha ao inspecionar presenca de legendas: {e}")
+
+    return None
+
+
+def _enriquecer_glossario_cli(input_path: str, args: argparse.Namespace, log: Callable[[str], None]) -> int:
+    """Executa pre-alimentacao opcional do glossario via AniList e retorna total de termos."""
+    if not (args.anime_title or args.anilist_id is not None):
+        return 0
+
+    try:
+        from .anilist import auto_alimentar
+        caminho_gloss = auto_alimentar(
+            input_path,
+            anime_title=args.anime_title,
+            anilist_id=args.anilist_id,
+        )
+        if caminho_gloss and os.path.isfile(caminho_gloss):
+            with open(caminho_gloss, "r", encoding="utf-8") as f:
+                return sum(1 for line in f if line.strip() and not line.strip().startswith("#"))
+    except Exception as e:
+        log(f"[AVISO] Falha ao auto-alimentar glossario: {e}")
+    return 0
+
+
+def _executar_pipeline_cli(
+    input_path: str,
+    is_video: bool,
+    src_norm: str,
+    dest_norm: str,
+    args: argparse.Namespace,
+    glossary_count: int,
+    inicio_tempo: float,
+    log: Callable[[str], None],
+) -> ResultadoExecucaoCli:
+    """Instancia ConfiguracaoPipeline e executa a estrategia correspondente sem mutar preferencias."""
+    config_cli = ConfiguracaoPipeline(
+        idioma_destino=dest_norm,
+        idioma_origem=src_norm,
+        politica_sobrescrita="sobrescrever" if args.overwrite else "pular",
+        formato_saida_video="converter_mkv",
+        manter_legenda_externa=bool(args.keep_external_sub),
+        habilitar_whisper=bool(args.enable_whisper),
+        forcar_whisper=bool(getattr(args, "force_whisper", False)),
+    )
+
+    try:
+        processador = FabricaProcessadores.get_processor(
+            input_path,
+            log_cb=log,
+            progress_cb=lambda c, t: None,
+            ask_overwrite_cb=lambda _: bool(args.overwrite),
+            is_running_cb=lambda: True,
+            ask_whisper_cb=lambda _: bool(args.enable_whisper),
+            ask_output_format_cb=lambda *_: "converter_mkv",
+            output_dir=args.output_dir,
+            config=config_cli,
+        )
+
+        sucesso = processador.process(
+            input_path,
+            idioma_origem=src_norm,
+            idioma_destino=dest_norm,
+            manter_legenda=args.keep_external_sub,
+        )
+
+        raw_detected = getattr(processador, "ultimo_idioma_detectado", None)
+        detected_src = raw_detected if isinstance(raw_detected, str) and raw_detected else src_norm
+
+        if sucesso:
+            ultimos = getattr(processador, "ultimos_caminhos_saida", None)
+            caminhos = ultimos if isinstance(ultimos, dict) and ultimos else processador.get_output_paths(
+                input_path, dest_norm, input_path
+            )
+            out_video = caminhos.get("video")
+            out_sub = caminhos.get("legenda") if (args.keep_external_sub or not is_video) else None
+            used_whisper = bool(getattr(processador, "_transcrito_por_ia", False))
+            return _criar_resultado(
+                "SUCESSO",
+                CodigoSaidaCli.SUCESSO,
+                input_path,
+                dest_norm,
+                args.anime_title,
+                inicio_tempo,
+                output_video_path=out_video,
+                output_subtitle_path=out_sub,
+                source_lang_detected=detected_src,
+                glossary_terms_count=glossary_count,
+                used_whisper_transcription=used_whisper,
+            )
+
+        return _criar_resultado(
+            "ERRO_FATAL_ARQUIVO",
+            CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=detected_src,
+            glossary_terms_count=glossary_count,
+            error_message="Processamento nao concluido.",
+        )
+
+    except ExcecaoDisjuntorAberto as e:
+        return _criar_resultado(
+            "ERRO_REDE_OU_DISJUNTOR",
+            CodigoSaidaCli.ERRO_REDE_OU_DISJUNTOR,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=src_norm,
+            glossary_terms_count=glossary_count,
+            error_message=f"Circuit Breaker aberto: {e}",
+        )
+    except Exception as e:
+        msg = str(e).lower()
+        eh_rede = any(termo in msg for termo in ("circuit breaker", "disjuntor", "rate limit", "conexao"))
+        cod = CodigoSaidaCli.ERRO_REDE_OU_DISJUNTOR if eh_rede else CodigoSaidaCli.ERRO_FATAL_ARQUIVO
+        status_str = "ERRO_REDE_OU_DISJUNTOR" if eh_rede else "ERRO_FATAL_ARQUIVO"
+        return _criar_resultado(
+            status_str,
+            cod,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=src_norm,
+            glossary_terms_count=glossary_count,
+            error_message=str(e),
+        )
+
+
 def executar_cli(args_list: Optional[Sequence[str]] = None) -> int:
     """Ponto de entrada da execucao em modo headless."""
     parser = construir_parser()
@@ -116,246 +369,18 @@ def executar_cli(args_list: Optional[Sequence[str]] = None) -> int:
                 log(f"Legenda final: {resultado.output_subtitle_path}")
         return resultado.exit_code
 
-    # 0. Sanitizacao e validacao antecipada dos parametros de idioma
-    dest_norm = Idiomas.normalizar_destino(args.dest)
-    if not dest_norm:
-        return responder(
-            ResultadoExecucaoCli(
-                status="ERRO_FATAL_ARQUIVO",
-                exit_code=CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
-                input_path=input_path,
-                output_video_path=None,
-                output_subtitle_path=None,
-                source_lang_detected=None,
-                target_lang=args.dest,
-                anime_title_used=args.anime_title,
-                glossary_terms_count=0,
-                used_whisper_transcription=False,
-                elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                error_message=f"Idioma de destino invalido: '{args.dest}'. Destinos suportados: {', '.join(Idiomas.DESTINOS_SUPORTADOS)}",
-            )
-        )
-    src_norm = Idiomas.para_google(args.src)
+    validacao = _validar_entrada(args, input_path, inicio_tempo)
+    if isinstance(validacao, ResultadoExecucaoCli):
+        return responder(validacao)
 
-    # 1. Validacao de existencia do arquivo
-    if not os.path.isfile(input_path):
-        return responder(
-            ResultadoExecucaoCli(
-                status="ERRO_FATAL_ARQUIVO",
-                exit_code=CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
-                input_path=input_path,
-                output_video_path=None,
-                output_subtitle_path=None,
-                source_lang_detected=src_norm,
-                target_lang=dest_norm,
-                anime_title_used=args.anime_title,
-                glossary_terms_count=0,
-                used_whisper_transcription=False,
-                elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                error_message=f"Arquivo de entrada inexistente: {input_path}",
-            )
-        )
-
-    ext = os.path.splitext(input_path)[1].lower()
-    is_video = ext in FabricaProcessadores.EXTENSOES_VIDEO
-
-    # 2. Validacao de dependencias externas para videos
-    if is_video and not GerenciadorConfig.check_dependencies():
-        return responder(
-            ResultadoExecucaoCli(
-                status="DEPENDENCIA_AUSENTE",
-                exit_code=CodigoSaidaCli.DEPENDENCIA_AUSENTE,
-                input_path=input_path,
-                output_video_path=None,
-                output_subtitle_path=None,
-                source_lang_detected=src_norm,
-                target_lang=dest_norm,
-                anime_title_used=args.anime_title,
-                glossary_terms_count=0,
-                used_whisper_transcription=False,
-                elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                error_message="MKVToolNix nao encontrado ou dependencias ausentes.",
-            )
-        )
-
-    # 3. Verificacao de legenda existente (--skip-if-target-exists)
-    if is_video and args.skip_if_target_exists:
-        try:
-            langs = ManipuladorMkv.listar_idiomas_legendas([input_path])
-            for l in langs:
-                if Idiomas.para_google(l) == dest_norm:
-                    return responder(
-                        ResultadoExecucaoCli(
-                            status="IGNORADO_IDIOMA_EXISTENTE",
-                            exit_code=CodigoSaidaCli.IGNORADO_IDIOMA_EXISTENTE,
-                            input_path=input_path,
-                            output_video_path=input_path,
-                            output_subtitle_path=None,
-                            source_lang_detected=l,
-                            target_lang=dest_norm,
-                            anime_title_used=args.anime_title,
-                            glossary_terms_count=0,
-                            used_whisper_transcription=False,
-                            elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                            error_message=None,
-                        )
-                    )
-        except Exception as e:
-            app_logger.warning(f"Falha ao checar trilhas existentes: {e}")
-
-    # 4. Verificacao de legendas compativeis
+    src_norm, dest_norm, is_video = validacao
     if is_video:
-        try:
-            sem_legenda = ManipuladorMkv.identificar_mkvs_sem_legenda([input_path])
-            if input_path in sem_legenda and not args.enable_whisper:
-                return responder(
-                    ResultadoExecucaoCli(
-                        status="SEM_LEGENDA_DISPONIVEL",
-                        exit_code=CodigoSaidaCli.SEM_LEGENDA_DISPONIVEL,
-                        input_path=input_path,
-                        output_video_path=None,
-                        output_subtitle_path=None,
-                        source_lang_detected=src_norm,
-                        target_lang=dest_norm,
-                        anime_title_used=args.anime_title,
-                        glossary_terms_count=0,
-                        used_whisper_transcription=False,
-                        elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                        error_message="O video nao possui legendas embutidas e Whisper esta desativado.",
-                    )
-                )
-        except Exception as e:
-            app_logger.warning(f"Falha ao inspecionar presenca de legendas: {e}")
+        precond = _validar_precondicoes_video(input_path, src_norm, dest_norm, args, inicio_tempo)
+        if precond is not None:
+            return responder(precond)
 
-    # 5. Pre-alimentacao do glossario via AniList se solicitado
-    glossary_count = 0
-    if args.anime_title or args.anilist_id is not None:
-        try:
-            from .anilist import auto_alimentar
-            caminho_gloss = auto_alimentar(
-                input_path,
-                anime_title=args.anime_title,
-                anilist_id=args.anilist_id,
-            )
-            if caminho_gloss and os.path.isfile(caminho_gloss):
-                with open(caminho_gloss, "r", encoding="utf-8") as f:
-                    glossary_count = sum(1 for line in f if line.strip() and not line.strip().startswith("#"))
-        except Exception as e:
-            log(f"[AVISO] Falha ao auto-alimentar glossario: {e}")
-
-    # 6. Execucao do processador sem mutar preferencias.json em disco
-    config_cli = ConfiguracaoPipeline(
-        idioma_destino=dest_norm,
-        idioma_origem=src_norm,
-        politica_sobrescrita="sobrescrever" if args.overwrite else "pular",
-        formato_saida_video="converter_mkv",
-        manter_legenda_externa=bool(args.keep_external_sub),
-        habilitar_whisper=bool(args.enable_whisper),
-        forcar_whisper=bool(getattr(args, "force_whisper", False)),
+    glossary_count = _enriquecer_glossario_cli(input_path, args, log)
+    resultado = _executar_pipeline_cli(
+        input_path, is_video, src_norm, dest_norm, args, glossary_count, inicio_tempo, log
     )
-
-    try:
-        processador = FabricaProcessadores.get_processor(
-            input_path,
-            log_cb=log,
-            progress_cb=lambda c, t: None,
-            ask_overwrite_cb=lambda _: bool(args.overwrite),
-            is_running_cb=lambda: True,
-            ask_whisper_cb=lambda _: bool(args.enable_whisper),
-            ask_output_format_cb=lambda *_: "converter_mkv",
-            output_dir=args.output_dir,
-            config=config_cli,
-        )
-
-        sucesso = processador.process(
-            input_path,
-            idioma_origem=src_norm,
-            idioma_destino=dest_norm,
-            manter_legenda=args.keep_external_sub,
-        )
-
-        elapsed = round(time.time() - inicio_tempo, 2)
-        raw_detected = getattr(processador, "ultimo_idioma_detectado", None)
-        detected_src = raw_detected if isinstance(raw_detected, str) and raw_detected else src_norm
-        if sucesso:
-            ultimos = getattr(processador, "ultimos_caminhos_saida", None)
-            caminhos = ultimos if isinstance(ultimos, dict) and ultimos else processador.get_output_paths(input_path, dest_norm, input_path)
-            out_video = caminhos.get("video")
-            out_sub = caminhos.get("legenda") if (args.keep_external_sub or not is_video) else None
-            used_whisper = bool(getattr(processador, "_transcrito_por_ia", False))
-            return responder(
-                ResultadoExecucaoCli(
-                    status="SUCESSO",
-                    exit_code=CodigoSaidaCli.SUCESSO,
-                    input_path=input_path,
-                    output_video_path=out_video,
-                    output_subtitle_path=out_sub,
-                    source_lang_detected=detected_src,
-                    target_lang=dest_norm,
-                    anime_title_used=args.anime_title,
-                    glossary_terms_count=glossary_count,
-                    used_whisper_transcription=used_whisper,
-                    elapsed_seconds=elapsed,
-                    error_message=None,
-                )
-            )
-        else:
-            return responder(
-                ResultadoExecucaoCli(
-                    status="ERRO_FATAL_ARQUIVO",
-                    exit_code=CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
-                    input_path=input_path,
-                    output_video_path=None,
-                    output_subtitle_path=None,
-                    source_lang_detected=detected_src,
-                    target_lang=dest_norm,
-                    anime_title_used=args.anime_title,
-                    glossary_terms_count=glossary_count,
-                    used_whisper_transcription=False,
-                    elapsed_seconds=elapsed,
-                    error_message="Processamento nao concluido.",
-                )
-            )
-
-    except ExcecaoDisjuntorAberto as e:
-        return responder(
-            ResultadoExecucaoCli(
-                status="ERRO_REDE_OU_DISJUNTOR",
-                exit_code=CodigoSaidaCli.ERRO_REDE_OU_DISJUNTOR,
-                input_path=input_path,
-                output_video_path=None,
-                output_subtitle_path=None,
-                source_lang_detected=src_norm,
-                target_lang=dest_norm,
-                anime_title_used=args.anime_title,
-                glossary_terms_count=glossary_count,
-                used_whisper_transcription=False,
-                elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                error_message=f"Circuit Breaker aberto: {e}",
-            )
-        )
-    except Exception as e:
-        msg = str(e).lower()
-        if "circuit breaker" in msg or "disjuntor" in msg or "rate limit" in msg or "conexao" in msg:
-            cod = CodigoSaidaCli.ERRO_REDE_OU_DISJUNTOR
-            status_str = "ERRO_REDE_OU_DISJUNTOR"
-        else:
-            cod = CodigoSaidaCli.ERRO_FATAL_ARQUIVO
-            status_str = "ERRO_FATAL_ARQUIVO"
-
-        return responder(
-            ResultadoExecucaoCli(
-                status=status_str,
-                exit_code=cod,
-                input_path=input_path,
-                output_video_path=None,
-                output_subtitle_path=None,
-                source_lang_detected=src_norm,
-                target_lang=dest_norm,
-                anime_title_used=args.anime_title,
-                glossary_terms_count=glossary_count,
-                used_whisper_transcription=False,
-                elapsed_seconds=round(time.time() - inicio_tempo, 2),
-                error_message=str(e),
-            )
-        )
+    return responder(resultado)
