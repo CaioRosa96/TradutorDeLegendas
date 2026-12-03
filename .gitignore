@@ -401,3 +401,7 @@ tests/output/
 contexto_ui.txt
 tradutor_ui_sobria.zip
 tradutor_ui_sobria/
+
+# Variaveis de ambiente locais
+.env
+.env.local
