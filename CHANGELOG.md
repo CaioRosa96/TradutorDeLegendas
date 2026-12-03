@@ -4,6 +4,23 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.9.4] - 2026-11-28
+
+### Adicionado
+- Testes unitários e de regressão cobrindo mapeamento relativo `-map 0:s:<indice>` e fallback em contêineres não-MKV no `ManipuladorMkv`, fluxo completo MKV integrado ao `OrquestradorTraducoes` com `FakeManipuladorMidia`, prevenção de deadlock em `tests/e2e/test_mkv.py`, guarda de `.req_cache` em `iniciar.bat` e isolamento de importação da `interface_classica.py`.
+
+### Modificado
+- Fixadas faixas de versão seguras em `requirements.txt` para `customtkinter`, `pysubs2`, `requests`, `pytest`, `pytest-asyncio`, `pytest-mock` e `pyinstaller` (mantendo `googletrans==4.0.0-rc1` até a v2.11.0).
+- Atualizada a interface clássica (`tradutor/interface_classica.py`) para usar `InfoVersao.titulo_janela`, suportar todos os contêineres de vídeo configurados na `FabricaProcessadores` (`.mkv`, `.mp4`, `.webm`, `.avi`, `.wmv`) e adotar `SincronizadorModalThread.executar_dialogo`.
+
+### Corrigido
+- Eliminado o deadlock infinito e o vazamento de dados `[MOCK]` no banco `cache_traducoes.db` em `tests/e2e/test_mkv.py`, sincronizando via `threading.Event` e isolando o cache em diretório temporário com encerramento garantido de mocks.
+- Corrigido o script `iniciar.bat` para abortar com `exit /b 1` caso o `pip install` falhe mesmo após contingência SSL, evitando gravar `venv\.req_cache` indevidamente.
+- Corrigido o mapeamento de faixas de legenda na extração via FFmpeg em contêineres não-MKV (`.mp4`, `.webm`, `.avi`, `.wmv`) no `ManipuladorMkv.extrair_trilha`, priorizando `-map 0:s:<indice_relativo>` com fallback para `-map 0:<track_id>`.
+- Removido o efeito colateral de tema/aparência no nível de módulo durante a importação de `tradutor/interface_classica.py`.
+
+---
+
 ## [2.9.3] - 2026-11-22
 
 ### Adicionado
