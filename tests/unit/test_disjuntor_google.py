@@ -1,15 +1,11 @@
-"""Testes de concorrência do Circuit Breaker do MotorTraducaoGoogle.
-
-O motor é compartilhado pelas threads do ThreadPoolExecutor do ServicoTraducao,
-portanto a transição de estado do disjuntor precisa ser atômica e a chamada de
-rede precisa permanecer fora da seção crítica.
-"""
+"""Testes de concorrência do Circuit Breaker do MotorTraducaoGoogle sobre httpx."""
 import os
 import sys
 import threading
 import time
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
@@ -19,25 +15,30 @@ from tradutor.tradutores.google import ExcecaoDisjuntorAberto, MotorTraducaoGoog
 TIMEOUT_SINCRONIA = 2.0
 
 
+def _resposta_google_mock(status_code: int = 200, payload=None):
+    return SimpleNamespace(
+        status_code=status_code,
+        json=lambda: payload,
+        raise_for_status=lambda: None,
+    )
+
+
 @pytest.fixture
-def translator_falso(mocker):
-    """Substitui o cliente googletrans para impedir qualquer acesso à rede."""
-    return mocker.patch('tradutor.tradutores.google.Translator').return_value
+def client_falso(mocker):
+    """Substitui o httpx.Client do MotorTraducaoGoogle para impedir acesso à rede."""
+    return mocker.patch("tradutor.tradutores.google.httpx.Client").return_value
 
 
 @pytest.fixture
 def logger_falso(mocker):
-    return mocker.patch('tradutor.tradutores.google.app_logger')
+    """Captura logs emitidos tanto no adaptador Google quanto no DisjuntorRede."""
+    mock_log = mocker.patch("tradutor.tradutores.disjuntor.app_logger")
+    mocker.patch("tradutor.tradutores.google.app_logger", mock_log)
+    return mock_log
 
 
-def test_half_open_nao_sobrescreve_disjuntor_reaberto_por_outra_thread(translator_falso, logger_falso):
-    """Reproduz a escrita obsoleta (stale write) na transição half-open.
-
-    Thread A lê o disjuntor aberto e expirado e decide fechá-lo. Antes de gravar,
-    a thread B registra uma nova falha que reabre o disjuntor. Sem atomicidade,
-    A grava `_is_open = False` por cima e o disjuntor fica fechado com o contador
-    acima do limiar, liberando requisições que deveriam ser bloqueadas.
-    """
+def test_half_open_nao_sobrescreve_disjuntor_reaberto_por_outra_thread(client_falso, logger_falso):
+    """Reproduz a escrita obsoleta (stale write) na transição half-open."""
     motor = MotorTraducaoGoogle(failure_threshold=2, recovery_timeout=60)
     motor._is_open = True
     motor._failure_count = 2
@@ -68,7 +69,7 @@ def test_half_open_nao_sobrescreve_disjuntor_reaberto_por_outra_thread(translato
         motor._check_circuit()
 
 
-def test_falhas_concorrentes_nao_perdem_incrementos(translator_falso, logger_falso):
+def test_falhas_concorrentes_nao_perdem_incrementos(client_falso, logger_falso):
     """Todas as falhas registradas simultaneamente devem ser contabilizadas."""
     motor = MotorTraducaoGoogle(failure_threshold=10_000)
     total_threads, falhas_por_thread = 8, 500
@@ -88,20 +89,18 @@ def test_falhas_concorrentes_nao_perdem_incrementos(translator_falso, logger_fal
     assert motor._failure_count == total_threads * falhas_por_thread
 
 
-def test_chamada_de_rede_permanece_fora_do_lock(translator_falso, logger_falso):
-    """Três threads precisam estar simultaneamente dentro da chamada de rede.
-
-    Se o lock do disjuntor envolvesse a requisição HTTP, as threads seriam
-    serializadas e a barreira expiraria (BrokenBarrierError).
-    """
+def test_chamada_de_rede_permanece_fora_do_lock(client_falso, logger_falso):
+    """Três threads precisam estar simultaneamente dentro da chamada de rede HTTP."""
     total_threads = 3
     barreira = threading.Barrier(total_threads, timeout=TIMEOUT_SINCRONIA)
 
-    def rede_simulada(texto, src, dest):
+    def rede_simulada(_url, *, params=None, data=None, headers=None):
         barreira.wait()
-        return SimpleNamespace(text=f"[{dest}] {texto}")
+        texto = data["q"]
+        dest = params["tl"]
+        return _resposta_google_mock(200, [[[f"[{dest}] {texto}", texto]]])
 
-    translator_falso.translate.side_effect = rede_simulada
+    client_falso.post.side_effect = rede_simulada
     motor = MotorTraducaoGoogle(max_retries=1)
     resultados, erros = [], []
 
@@ -122,30 +121,22 @@ def test_chamada_de_rede_permanece_fora_do_lock(translator_falso, logger_falso):
     assert motor._failure_count == 0
 
 
-def test_isolamento_instancia_translator_por_thread(mocker, logger_falso):
-    """Cada thread do pool deve possuir sua própria instância de Translator (threading.local)
-    para evitar condições de corrida internas na sessão HTTP do googletrans."""
+def test_isolamento_instancia_client_por_thread(logger_falso):
+    """Cada thread do pool deve possuir sua própria instância de httpx.Client (threading.local)."""
     instancias_vistas = []
     lock_lista = threading.Lock()
     barreira = threading.Barrier(2, timeout=TIMEOUT_SINCRONIA)
 
-    def criar_translator():
-        instancia = SimpleNamespace()
+    def handler(request: httpx.Request) -> httpx.Response:
+        barreira.wait()
+        return httpx.Response(200, json=[[["[pt] fala", "fala"]]])
 
-        def fake_translate(texto, src, dest):
-            barreira.wait()
-            return SimpleNamespace(text=f"[{dest}] {texto}")
-
-        instancia.translate = fake_translate
-        return instancia
-
-    mocker.patch("tradutor.tradutores.google.Translator", side_effect=criar_translator)
-    motor = MotorTraducaoGoogle(max_retries=1)
+    motor = MotorTraducaoGoogle(max_retries=1, transport=httpx.MockTransport(handler))
 
     def worker(i):
         motor.translate(f"fala {i}", "en", "pt")
         with lock_lista:
-            instancias_vistas.append(id(motor._engine))
+            instancias_vistas.append(id(motor._client))
 
     t1 = threading.Thread(target=worker, args=(1,))
     t2 = threading.Thread(target=worker, args=(2,))
@@ -190,28 +181,26 @@ def test_orquestrador_compartilha_mesmo_motor_entre_arquivos_da_fila(mocker, tmp
     assert motores_injetados[0] is motores_injetados[1]
 
 
-def test_motor_sanitiza_idioma_destino(translator_falso, logger_falso):
+def test_motor_sanitiza_idioma_destino(client_falso, logger_falso):
     """Garante que o motor converte 'pt-br' para 'pt' e rejeita destinos inválidos."""
     motor = MotorTraducaoGoogle()
-    translator_falso.translate.return_value = SimpleNamespace(text="Olá mundo")
+    client_falso.post.return_value = _resposta_google_mock(200, [[["Olá mundo", "Hello world"]]])
 
-    # pt-br deve ser normalizado para pt
     res = motor.translate("Hello world", src_lang="en", dest_lang="pt-br")
     assert res == "Olá mundo"
-    assert translator_falso.translate.call_args.kwargs["dest"] == "pt"
+    assert client_falso.post.call_args.kwargs["params"]["tl"] == "pt"
 
-    # auto ou vazio como destino deve falhar imediatamente sem chamar googletrans
-    translator_falso.translate.reset_mock()
+    client_falso.post.reset_mock()
     with pytest.raises(ValueError, match="Idioma de destino invalido"):
         motor.translate("Hello", src_lang="en", dest_lang="auto")
-    assert translator_falso.translate.call_count == 0
+    assert client_falso.post.call_count == 0
 
     with pytest.raises(ValueError, match="Idioma de destino invalido"):
         motor.translate("Hello", src_lang="en", dest_lang="invalido_xyz")
-    assert translator_falso.translate.call_count == 0
+    assert client_falso.post.call_count == 0
 
 
-def test_half_open_com_dest_invalido_nao_trava_sonda(translator_falso, logger_falso):
+def test_half_open_com_dest_invalido_nao_trava_sonda(client_falso, logger_falso):
     """Destinos inválidos não podem adquirir e vazar a trava de sonda Half-Open."""
     motor = MotorTraducaoGoogle(max_retries=1, failure_threshold=2, recovery_timeout=10)
     motor._is_open = True
@@ -223,18 +212,18 @@ def test_half_open_com_dest_invalido_nao_trava_sonda(translator_falso, logger_fa
 
     assert motor._sonda_half_open_ativa is False
 
-    translator_falso.translate.return_value = SimpleNamespace(text="Ola")
+    client_falso.post.return_value = _resposta_google_mock(200, [[["Ola", "Hello"]]])
     assert motor.translate("Hello", "en", "pt") == "Ola"
     assert motor._sonda_half_open_ativa is False
 
 
-def test_backoff_aplica_jitter_com_random_uniform(translator_falso, logger_falso, mocker):
+def test_backoff_aplica_jitter_com_random_uniform(client_falso, logger_falso, mocker):
     """O backoff exponencial entre retentativas deve aplicar jitter via random.uniform."""
-    translator_falso.translate.side_effect = [
+    client_falso.post.side_effect = [
         RuntimeError("erro temporario"),
-        SimpleNamespace(text="Ola"),
+        _resposta_google_mock(200, [[["Ola", "Hello"]]]),
     ]
-    mocker.patch("tradutor.tradutores.google.random.uniform", return_value=0.25)
+    mocker.patch("tradutor.tradutores.disjuntor.random.uniform", return_value=0.25)
     mock_sleep = mocker.patch("tradutor.tradutores.google.time.sleep")
 
     motor = MotorTraducaoGoogle(max_retries=2)
