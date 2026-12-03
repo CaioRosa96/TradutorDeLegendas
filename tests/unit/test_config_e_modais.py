@@ -421,6 +421,40 @@ def test_modal_config_switch_atualizacoes(app_interface, mocker):
         modal.destroy()
 
 
+def test_modal_config_abas_modulares_e_troca_idioma(app_interface):
+    """Garante que ModalConfiguracoes compõe as 3 abas modulares e atualiza textos ao trocar idioma."""
+    from tradutor.ui.config import AbaGeralConfig, AbaSistemaConfig, AbaSobreConfig
+    from tradutor.ui.modal_config import ModalConfiguracoes
+
+    I18n.definir_idioma("pt-br")
+    modal = ModalConfiguracoes(app_interface)
+    try:
+        assert isinstance(modal._aba_geral, AbaGeralConfig)
+        assert isinstance(modal._aba_sistema, AbaSistemaConfig)
+        assert isinstance(modal._aba_sobre, AbaSobreConfig)
+        assert modal._nome_aba_geral == I18n.t("aba_geral")
+        assert modal._nome_aba_sistema == I18n.t("aba_sistema")
+        assert modal._nome_aba_sobre == I18n.t("aba_sobre")
+
+        nome_geral_pt = modal._nome_aba_geral
+        modal._ao_selecionar_idioma(I18n.IDIOMAS_SUPORTADOS["en"])
+        assert I18n.obter_idioma() == "en"
+        assert modal._nome_aba_geral == I18n.t("aba_geral")
+        assert modal._nome_aba_geral != nome_geral_pt
+        assert modal._nome_aba_sistema == I18n.t("aba_sistema")
+        assert modal._nome_aba_sobre == I18n.t("aba_sobre")
+        assert modal.lbl_cache_info.cget("text")
+        assert "Version" in modal.lbl_sobre_versao.cget("text")
+
+        modal._ao_selecionar_idioma(I18n.IDIOMAS_SUPORTADOS["pt-br"])
+        assert I18n.obter_idioma() == "pt-br"
+        assert modal._nome_aba_geral == nome_geral_pt
+        assert "Versão" in modal.lbl_sobre_versao.cget("text")
+    finally:
+        I18n.definir_idioma("pt-br")
+        modal.destroy()
+
+
 def test_inicializacao_interface_classica(app_interface, mocker):
     """Garante que a interface clássica pode ser instanciada e configurada com o Controller."""
     import tradutor.interface_classica as mod_classica
