@@ -1,96 +1,116 @@
-import random
+"""Motor padrão de tradução via Google Translate sobre httpx moderno (sem googletrans/cgi)."""
+from __future__ import annotations
+
 import threading
 import time
-from googletrans import Translator
-from .base import ITradutor, ExcecaoDisjuntorAberto
+
+import httpx
+
 from ..idiomas import Idiomas
 from ..logger import app_logger
+from .base import ExcecaoAutenticacaoProvedor, ExcecaoDisjuntorAberto, ITradutor
+from .disjuntor import DisjuntorRede
+from .env_config import sanitizar_erro_http
+
+_URL_GOOGLE_GTX = "https://translate.googleapis.com/translate_a/single"
+
 
 class MotorTraducaoGoogle(ITradutor):
-    """
-    Implementação Concreta para a API do Google Translate.
-    Encapsula rate-limits, retentativas e possui Circuit Breaker thread-safe:
-    se falhar 5 vezes seguidas, para de tentar por 60 segundos
-    para evitar banimentos permanentes ou travamentos da thread.
-    """
-    
-    def __init__(self, max_retries=3, failure_threshold=5, recovery_timeout=60):
-        self._local = threading.local()
-        self._max_retries = max_retries
-        self._lock = threading.Lock()
-        
-        # Estado do Circuit Breaker
-        self._failure_count = 0
-        self._failure_threshold = failure_threshold
-        self._last_failure_time = 0
-        self._recovery_timeout = recovery_timeout
-        self._is_open = False
-        self._sonda_half_open_ativa = False
+    """Adaptador síncrono para o endpoint gratuito do Google Translate usando httpx.Client."""
 
-    def _get_engine(self):
-        """Retorna uma instância de Translator isolada para a thread atual."""
-        engine = getattr(self._local, "engine", None)
-        if engine is None:
-            engine = Translator()
-            self._local.engine = engine
-        return engine
+    def __init__(
+        self,
+        max_retries: int = 3,
+        failure_threshold: int = 5,
+        recovery_timeout: float = 60,
+        transport: httpx.BaseTransport | None = None,
+        timeout: httpx.Timeout | None = None,
+    ):
+        self._local = threading.local()
+        self._max_retries = max(1, int(max_retries))
+        self._transport = transport
+        self._timeout = timeout or httpx.Timeout(15.0, connect=5.0)
+        self._disjuntor = DisjuntorRede(
+            failure_threshold=failure_threshold,
+            recovery_timeout=recovery_timeout,
+        )
 
     @property
-    def _engine(self):
-        """Propriedade de compatibilidade que retorna o cliente isolado da thread atual."""
-        return self._get_engine()
+    def identificador_cache(self) -> str:
+        return "google"
+
+    @property
+    def _is_open(self) -> bool:
+        return self._disjuntor._is_open
+
+    @_is_open.setter
+    def _is_open(self, valor: bool) -> None:
+        self._disjuntor._is_open = bool(valor)
+
+    @property
+    def _failure_count(self) -> int:
+        return self._disjuntor._failure_count
+
+    @_failure_count.setter
+    def _failure_count(self, valor: int) -> None:
+        self._disjuntor._failure_count = int(valor)
+
+    @property
+    def _last_failure_time(self) -> float:
+        return self._disjuntor._last_failure_time
+
+    @_last_failure_time.setter
+    def _last_failure_time(self, valor: float) -> None:
+        self._disjuntor._last_failure_time = float(valor)
+
+    @property
+    def _sonda_half_open_ativa(self) -> bool:
+        return self._disjuntor._sonda_half_open_ativa
+
+    @_sonda_half_open_ativa.setter
+    def _sonda_half_open_ativa(self, valor: bool) -> None:
+        self._disjuntor._sonda_half_open_ativa = bool(valor)
+
+    def _get_client(self) -> httpx.Client:
+        """Retorna instância de httpx.Client isolada para a thread atual."""
+        client = getattr(self._local, "client", None)
+        if client is None:
+            kwargs = {"timeout": self._timeout, "follow_redirects": True}
+            if self._transport is not None:
+                kwargs["transport"] = self._transport
+            client = httpx.Client(**kwargs)
+            self._local.client = client
+        return client
+
+    @property
+    def _client(self) -> httpx.Client:
+        """Propriedade que expõe o cliente HTTP isolado da thread atual."""
+        return self._get_client()
 
     def _check_circuit(self) -> bool:
-        deve_logar_half_open = False
-        with self._lock:
-            if self._is_open:
-                if time.time() - self._last_failure_time > self._recovery_timeout:
-                    if self._sonda_half_open_ativa:
-                        raise ExcecaoDisjuntorAberto("Circuit Breaker HALF-OPEN: Sonda em andamento.")
-                    self._is_open = False
-                    self._sonda_half_open_ativa = True
-                    deve_logar_half_open = True
-                else:
-                    raise ExcecaoDisjuntorAberto("Circuit Breaker ABERTO: Abortando para evitar banimentos.")
-            elif self._sonda_half_open_ativa:
-                raise ExcecaoDisjuntorAberto("Circuit Breaker HALF-OPEN: Sonda em andamento.")
-        if deve_logar_half_open:
-            app_logger.info("Circuit Breaker: Testando recuperação da API (Half-Open).")
-        return deve_logar_half_open
+        return self._disjuntor.verificar()
 
     def _liberar_sonda_interrompida(self) -> None:
-        """Libera a trava de sonda Half-Open caso uma exceção inesperada ocorra antes de registrar desfecho."""
-        with self._lock:
-            if self._sonda_half_open_ativa:
-                self._sonda_half_open_ativa = False
-                self._is_open = True
-                self._last_failure_time = time.time()
+        self._disjuntor.liberar_sonda_interrompida()
 
-    def _record_failure(self):
-        deve_logar_erro = False
-        with self._lock:
-            self._sonda_half_open_ativa = False
-            self._failure_count += 1
-            self._last_failure_time = time.time()
-            if self._failure_count >= self._failure_threshold:
-                self._is_open = True
-                deve_logar_erro = True
-        if deve_logar_erro:
-            app_logger.error(f"Circuit Breaker disparado! Atingiu {self._failure_threshold} falhas seguidas.")
+    def _record_failure(self) -> None:
+        self._disjuntor.registrar_falha()
 
-    def _record_success(self):
-        deve_logar_recuperacao = False
-        with self._lock:
-            if self._failure_count > 0 or self._sonda_half_open_ativa:
-                deve_logar_recuperacao = True
-            self._failure_count = 0
-            self._is_open = False
-            self._sonda_half_open_ativa = False
-        if deve_logar_recuperacao:
-            app_logger.info("Circuit Breaker: Conexão estabilizada. Resetando falhas.")
+    def _record_success(self) -> None:
+        self._disjuntor.registrar_sucesso()
+
+    @staticmethod
+    def _extrair_texto_resposta(dados) -> str:
+        """Extrai e concatena os segmentos traduzidos do payload JSON retornado pelo GTX."""
+        if not isinstance(dados, list) or not dados or not isinstance(dados[0], list):
+            raise RuntimeError("Resposta inválida retornada pela API do Google.")
+        partes = [parte[0] for parte in dados[0] if isinstance(parte, list) and parte and parte[0]]
+        texto = "".join(partes)
+        if not texto:
+            raise RuntimeError("Resposta vazia retornada pela API do Google.")
+        return texto
 
     def translate(self, text: str, src_lang: str, dest_lang: str) -> str:
-        # Sanitizacao defensiva do idioma de destino antes de adquirir sonda do disjuntor
         dest_efetivo = Idiomas.normalizar_destino(dest_lang) or Idiomas.para_google(dest_lang)
         if not dest_efetivo or dest_efetivo == "auto":
             raise ValueError(f"Idioma de destino invalido para o Google Translate: '{dest_lang}'")
@@ -101,26 +121,56 @@ class MotorTraducaoGoogle(ITradutor):
         try:
             for tentativa in range(self._max_retries):
                 try:
-                    resposta = self._engine.translate(text, src=src_lang, dest=dest_lang)
-                    if resposta is None or getattr(resposta, "text", None) is None:
-                        raise RuntimeError("Resposta vazia retornada pela API do Google.")
+                    resposta = self._client.post(
+                        _URL_GOOGLE_GTX,
+                        params={
+                            "client": "gtx",
+                            "sl": src_lang,
+                            "tl": dest_lang,
+                            "dt": "t",
+                        },
+                        data={"q": text},
+                        headers={"User-Agent": "Mozilla/5.0"},
+                    )
+                    if resposta.status_code in (401, 403):
+                        concluido = True
+                        raise ExcecaoAutenticacaoProvedor(
+                            f"Acesso negado pela API do Google (HTTP {resposta.status_code})."
+                        )
+                    if resposta.status_code == 400:
+                        self._record_failure()
+                        concluido = True
+                        raise RuntimeError("Requisição inválida rejeitada pela API do Google (HTTP 400).")
+                    if resposta.status_code == 429 or resposta.status_code >= 500:
+                        raise RuntimeError(f"HTTP {resposta.status_code} na API do Google.")
+                    resposta.raise_for_status()
+
+                    texto_traduzido = self._extrair_texto_resposta(resposta.json())
                     self._record_success()
                     concluido = True
-                    return resposta.text
+                    return texto_traduzido
 
+                except ExcecaoAutenticacaoProvedor:
+                    raise
                 except (TypeError, ValueError, AttributeError) as e:
                     self._record_failure()
                     concluido = True
-                    app_logger.error(f"Erro permanente na API do Google: {e}")
-                    raise RuntimeError(f"Erro permanente na API do Google: {e}")
+                    msg = sanitizar_erro_http(str(e))
+                    app_logger.error(f"Erro permanente na API do Google: {msg}")
+                    raise RuntimeError(f"Erro permanente na API do Google: {msg}")
                 except Exception as e:
+                    if concluido:
+                        raise
+                    msg = sanitizar_erro_http(str(e))
                     if tentativa == self._max_retries - 1:
                         self._record_failure()
                         concluido = True
-                        raise RuntimeError(f"Falha no Google após {self._max_retries} tentativas: {e}")
+                        raise RuntimeError(f"Falha no Google após {self._max_retries} tentativas: {msg}")
 
-                    app_logger.warning(f"Google API falhou. Retentando em breve... Erro: {e}")
-                    time.sleep((2 ** tentativa) + random.uniform(0.0, 0.5))
+                    app_logger.warning(f"Google API falhou. Retentando em breve... Erro: {msg}")
+                    time.sleep(DisjuntorRede.calcular_atraso_backoff(tentativa))
         finally:
             if sonda_adquirida and not concluido:
                 self._liberar_sonda_interrompida()
+
+        raise RuntimeError("Falha inesperada no fluxo de tradução do Google.")
