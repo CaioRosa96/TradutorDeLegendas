@@ -4,6 +4,22 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.10.0] - 2026-12-03
+
+### Adicionado
+- Pacote modular `tradutor/midia/` (`inspecao.py`, `extracao.py`, `multiplexacao.py`) isolando responsabilidades de contêineres MKV/MP4/WebM por baixo da fachada `ManipuladorMkv`.
+- Pacote modular `tradutor/ui/config/` (`componentes.py`, `aba_geral.py`, `aba_sistema.py`, `aba_sobre.py`) separando a fábrica DRY de widgets e cada aba de `ModalConfiguracoes`.
+- Alvo opcional `--alvo cli` em `packaging/build.py` para gerar `TradutorLegendas_CLI.exe` em modo `--console` sob demanda, mantendo `TradutorLegendas.exe` e `TradutorLegendas_Classico.exe` no alvo padrão `todos`.
+- Índice central [docs/INDICE.md](docs/INDICE.md) e arquivamento de 12 planos históricos concluídos em `docs/historico/`.
+- Suíte de testes unitários focada na refatoração estrutural em `tests/unit/test_refatoracao_v210.py` e validação modular de abas em `tests/unit/test_config_e_modais.py`.
+
+### Modificado
+- Decomposto `ServicoTraducao._traduzir_lote` em métodos coesos (`_eh_erro_disjuntor`, `_preparar_textos_lote`, `_normalizar_linhas_traduzidas`, `_avancar_progresso`, `_restaurar_originais`, `_tentar_cache_nivel2`, `_traduzir_sublote_pendente`, `_executar_fallback_pendentes`, `_executar_fallback_sequencial`).
+- Modularizado `executar_cli` em `tradutor/cli.py` com funções puras testáveis (`_criar_resultado`, `_validar_entrada`, `_validar_precondicoes_video`, `_enriquecer_glossario_cli`, `_executar_pipeline_cli`).
+- Convertidos `tradutor/ui/modal_config.py` e `tradutor/manipulador_mkv.py` em fachadas finas mantendo 100% da API pública e compatibilidade de testes.
+
+---
+
 ## [2.9.4] - 2026-11-28
 
 ### Adicionado

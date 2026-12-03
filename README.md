@@ -92,7 +92,7 @@ python TradutorLegendas26.py
 
 ## Suíte de Testes e Qualidade
 
-O repositório possui cobertura de **361 testes unitários automatizados** com pytest, além de integração contínua (CI) e publicação automatizada de Releases via GitHub Actions.
+O repositório possui cobertura de **373 testes unitários automatizados** com pytest, além de integração contínua (CI) e publicação automatizada de Releases via GitHub Actions.
 
 ### Testes Unitários
 Os testes rodam de forma 100% offline, utilizando diretórios temporários e injeção de mocks:
@@ -117,6 +117,7 @@ Você também pode rodar os testes diretamente pelo script auxiliar **`testar.ba
 - `test_instalador_dependencias.py`: Prioridade de pasta customizada do usuário fora das pastas padrão, validação de diretórios, instalação sob demanda via `winget` e solicitação contextual do MKVToolNix.
 - `test_idiomas.py`: Conversão bidirecional entre códigos ISO-639-2 e códigos do Google Translate.
 - `test_versao.py` e `test_ponto_entrada.py`: Contrato SSOT de versão (`InfoVersao`) e ordem de inicialização dos pontos de entrada.
+- `test_refatoracao_v210.py`: Helpers decompostos de `ServicoTraducao`, funções puras de `cli.py`, submódulos de `tradutor/midia/` e alvo `--alvo cli` em `packaging/build.py`.
 - `test_boost_regressoes.py`: Suíte consolidada de regressões de concorrência, contratos imutáveis, cancelamento, CLI headless e integridade do pipeline.
 
 ### Teste E2E (End-to-End)
