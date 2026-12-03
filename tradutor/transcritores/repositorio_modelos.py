@@ -1,6 +1,7 @@
 """Repositório e gerenciador de download dos modelos Mozilla Whisperfile."""
 
 import os
+import zipfile
 import requests
 
 from ..config import GerenciadorConfig
@@ -8,6 +9,13 @@ from ..config import GerenciadorConfig
 
 class RepositorioModelosWhisper:
     """Gerencia o catálogo, localização em disco e download dos modelos Whisperfile."""
+
+    MAPA_PESOS_GGML = {
+        "tiny": "ggml-tiny.bin",
+        "small": "ggml-small.bin",
+        "medium": "ggml-medium.bin",
+        "large-v3": "ggml-large-v3.bin",
+    }
 
     CATALOGO_MODELOS = {
         "tiny": {
@@ -72,6 +80,81 @@ class RepositorioModelosWhisper:
     def esta_modelo_instalado(cls, id_modelo: str) -> bool:
         """Indica se o binário correspondente ao modelo já foi baixado."""
         return cls.caminho_modelo(id_modelo) is not None
+
+    @classmethod
+    def caminho_peso_ggml(cls, id_modelo: str) -> str | None:
+        """Retorna o caminho absoluto do arquivo de pesos ggml-<modelo>.bin caso exista em disco."""
+        nome_ggml = cls.MAPA_PESOS_GGML.get(id_modelo)
+        if not nome_ggml:
+            return None
+        for pasta_base in (GerenciadorConfig.DIRETORIO_EXECUCAO, GerenciadorConfig.DIRETORIO_RECURSOS):
+            for sub in ("bin", "mkvtoolnix"):
+                candidato = os.path.join(pasta_base, sub, nome_ggml)
+                if os.path.isfile(candidato) and os.path.getsize(candidato) > 1024:
+                    return os.path.abspath(candidato)
+        return None
+
+    @classmethod
+    def garantir_arquivo_modelo_ggml(cls, id_modelo: str, progresso_cb=None, cancelado_cb=None) -> str:
+        """Garante a presença de ggml-<modelo>.bin extraindo em streaming do .llamafile local se necessário."""
+        peso_existente = cls.caminho_peso_ggml(id_modelo)
+        if peso_existente:
+            return peso_existente
+
+        nome_ggml = cls.MAPA_PESOS_GGML.get(id_modelo)
+        if not nome_ggml:
+            raise ValueError(f"Modelo Whisperfile desconhecido: {id_modelo}")
+
+        caminho_exe = cls.caminho_modelo(id_modelo)
+        if not caminho_exe:
+            raise FileNotFoundError(f"Executável do modelo '{id_modelo}' não encontrado em bin/.")
+
+        pasta_bin = cls.obter_pasta_bin()
+        os.makedirs(pasta_bin, exist_ok=True)
+        destino_final = os.path.join(pasta_bin, nome_ggml)
+        destino_part = f"{destino_final}.part"
+
+        try:
+            with zipfile.ZipFile(caminho_exe, "r") as zf:
+                entrada = next(
+                    (
+                        info
+                        for info in zf.infolist()
+                        if not info.is_dir()
+                        and (info.filename == nome_ggml or info.filename.endswith(f"/{nome_ggml}"))
+                    ),
+                    None,
+                )
+                if entrada is None:
+                    raise FileNotFoundError(
+                        f"Peso '{nome_ggml}' não encontrado dentro do pacote '{os.path.basename(caminho_exe)}'."
+                    )
+
+                total = int(entrada.file_size or 0)
+                copiados = 0
+                with zf.open(entrada, "r") as origem, open(destino_part, "wb") as destino:
+                    while True:
+                        if cancelado_cb and cancelado_cb():
+                            raise InterruptedError("Extração do peso GGML cancelada pelo usuário.")
+                        bloco = origem.read(1024 * 1024)
+                        if not bloco:
+                            break
+                        destino.write(bloco)
+                        copiados += len(bloco)
+                        if progresso_cb and total > 0:
+                            progresso_cb(copiados, total)
+
+            if os.path.exists(destino_final):
+                os.remove(destino_final)
+            os.replace(destino_part, destino_final)
+            return os.path.abspath(destino_final)
+        except Exception:
+            if os.path.exists(destino_part):
+                try:
+                    os.remove(destino_part)
+                except OSError:
+                    pass
+            raise
 
     @classmethod
     def baixar_modelo(cls, id_modelo: str, progresso_cb=None, cancelado_cb=None) -> str:
