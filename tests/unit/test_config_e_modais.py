@@ -423,6 +423,7 @@ def test_modal_config_switch_atualizacoes(app_interface, mocker):
 
 def test_modal_config_abas_modulares_e_troca_idioma(app_interface):
     """Garante que ModalConfiguracoes compõe as 3 abas modulares e atualiza textos ao trocar idioma."""
+    import customtkinter as ctk
     from tradutor.ui.config import AbaGeralConfig, AbaSistemaConfig, AbaSobreConfig
     from tradutor.ui.modal_config import ModalConfiguracoes
 
@@ -430,6 +431,7 @@ def test_modal_config_abas_modulares_e_troca_idioma(app_interface):
     modal = ModalConfiguracoes(app_interface)
     try:
         assert isinstance(modal._aba_geral, AbaGeralConfig)
+        assert isinstance(modal._aba_geral.container, ctk.CTkScrollableFrame)
         assert isinstance(modal._aba_sistema, AbaSistemaConfig)
         assert isinstance(modal._aba_sobre, AbaSobreConfig)
         assert modal._nome_aba_geral == I18n.t("aba_geral")
