@@ -33,9 +33,12 @@ class AbaGeralConfig:
         self._construir(aba)
 
     def _construir(self, aba: ctk.CTkBaseClass):
-        self.lbl_sec_pref = self._fabrica.criar_label_secao(aba, "sec_preferencias", pady=(8, 4))
+        self.container = ctk.CTkScrollableFrame(aba, fg_color="transparent", corner_radius=0)
+        self.container.pack(fill="both", expand=True)
 
-        frame_idioma = self._fabrica.criar_frame_card(aba)
+        self.lbl_sec_pref = self._fabrica.criar_label_secao(self.container, "sec_preferencias", pady=(8, 4))
+
+        frame_idioma = self._fabrica.criar_frame_card(self.container)
         self.lbl_idioma_tit = ctk.CTkLabel(
             frame_idioma,
             text=I18n.t("lbl_idioma_app"),
@@ -53,21 +56,22 @@ class AbaGeralConfig:
         )
         self.cmb_idioma.pack(side="right", padx=12, pady=8)
 
-        self._construir_seletor_provedor(aba)
+        self._construir_seletor_provedor(self.container)
 
-        self.sw_som = self._fabrica.criar_switch(aba, "sw_som_notif", "tocar_som", True, self.salvar_switches)
-        self.sw_pasta = self._fabrica.criar_switch(aba, "sw_abrir_pasta", "abrir_pasta_ao_concluir", False, self.salvar_switches)
-        self.sw_anilist = self._fabrica.criar_switch(aba, "sw_auto_anilist", "auto_alimentar_anilist", True, self.salvar_switches)
+        self.sw_som = self._fabrica.criar_switch(self.container, "sw_som_notif", "tocar_som", True, self.salvar_switches)
+        self.sw_pasta = self._fabrica.criar_switch(self.container, "sw_abrir_pasta", "abrir_pasta_ao_concluir", False, self.salvar_switches)
+        self.sw_anilist = self._fabrica.criar_switch(self.container, "sw_auto_anilist", "auto_alimentar_anilist", True, self.salvar_switches)
         self.sw_atualizacoes = self._fabrica.criar_switch(
-            aba, "sw_verificar_atualizacoes", "verificar_atualizacoes_ao_iniciar", True, self.salvar_switches
+            self.container, "sw_verificar_atualizacoes", "verificar_atualizacoes_ao_iniciar", True, self.salvar_switches
         )
 
-        self.lbl_sec_ia = self._fabrica.criar_label_secao(aba, "sec_ia_whisper")
-        self.painel_whisper = PainelSeletorWhisper(aba)
+        self.lbl_sec_ia = self._fabrica.criar_label_secao(self.container, "sec_ia_whisper")
+        self.painel_whisper = PainelSeletorWhisper(self.container)
         self.painel_whisper.pack(fill="x", padx=14, pady=4)
         self.sw_forcar_whisper = self._fabrica.criar_switch(
-            aba, "sw_forcar_transcricao", "forcar_transcricao", False, self.salvar_switches
+            self.container, "sw_forcar_transcricao", "forcar_transcricao", False, self.salvar_switches
         )
+        self.sw_forcar_whisper.pack_configure(pady=(4, 10))
 
     def _construir_seletor_provedor(self, aba: ctk.CTkBaseClass):
         frame_prov = self._fabrica.criar_frame_card(aba)
@@ -163,6 +167,5 @@ class AbaGeralConfig:
         self.sw_anilist.configure(text=I18n.t("sw_auto_anilist"))
         self.sw_atualizacoes.configure(text=I18n.t("sw_verificar_atualizacoes"))
         self.lbl_sec_ia.configure(text=I18n.t("sec_ia_whisper"))
-        self.painel_whisper.lbl_titulo.configure(text=I18n.t("lbl_modelo_whisper"))
-        self.painel_whisper.atualizar_opcoes()
+        self.painel_whisper.redefinir_textos()
         self.sw_forcar_whisper.configure(text=I18n.t("sw_forcar_transcricao"))

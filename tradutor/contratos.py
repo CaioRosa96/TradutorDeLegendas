@@ -64,6 +64,8 @@ class ConfiguracaoPipeline:
     modelo_whisper_padrao: str = "small"
     provedor_traducao: str = "google"
     modelo_traducao: str = ""
+    aceleracao_whisper: str = "auto"
+    baixar_runtime_gpu: bool = False
 
 
 @runtime_checkable

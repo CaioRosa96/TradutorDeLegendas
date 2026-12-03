@@ -155,5 +155,21 @@
   "lbl_provedor_status_ok": "● Variável detectada no ambiente: {0}",
   "lbl_provedor_status_ausente": "○ Variável ausente no .env/ambiente: {0}",
   "lbl_provedor_status_gratuito": "● Motor gratuito padrão ativo (sem chave de API necessária)",
-  "btn_abrir_pasta_env": "Abrir Pasta .env"
+  "btn_abrir_pasta_env": "Abrir Pasta .env",
+  "lbl_aceleracao_whisper": "Aceleração de Hardware:",
+  "opt_whisper_acc_auto": "Automático (GPU se disponível)",
+  "opt_whisper_acc_gpu": "Preferir GPU (Vulkan / CUDA)",
+  "opt_whisper_acc_cpu": "Somente CPU (Whisperfile)",
+  "lbl_gpu_detectando": "Inspecionando GPU e VRAM disponível...",
+  "lbl_gpu_status_pronto": "● GPU pronta: {0} ({1} MB livres) — Offload completo ativo",
+  "lbl_gpu_status_falta_runtime": "○ GPU compatível: {0} ({1} MB livres) — Baixe o runtime Vulkan (~20 MB)",
+  "lbl_gpu_status_vram_insuf": "○ GPU {0} ({1} MB livres) insuficiente para {2} (exige {3} MB) — Fallback CPU",
+  "lbl_gpu_status_ausente": "○ Nenhuma GPU Vulkan/CUDA detectada — Executando em CPU (Whisperfile)",
+  "lbl_gpu_status_cpu_forcado": "● Modo CPU forçado pelo usuário (Whisperfile portátil)",
+  "btn_baixar_runtime_gpu": "⬇ Baixar Runtime GPU",
+  "lbl_baixando_runtime_gpu": "Baixando runtime GPU Vulkan... {0}% ({1:.1f}/{2:.1f} MB)",
+  "lbl_runtime_gpu_erro": "✖ Erro ao instalar runtime GPU: {0}",
+  "lbl_runtime_gpu_nao_publicado": "✖ Runtime GPU ainda não publicado no GitHub Releases (rode o workflow runtime-gpu ou publique a v2.12.0).",
+  "diag_resumo_gpu": "GPU: {0} ({1} MB VRAM livre)",
+  "diag_motivo_gpu_ajuste_vram": "Recomendado: SMALL (Ajustado para caber integralmente na VRAM livre da GPU) | Alternativa: MEDIUM."
 }

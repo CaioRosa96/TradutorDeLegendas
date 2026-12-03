@@ -33,6 +33,8 @@ class PreferenciasUsuario:
         "modelo_whisper": "small",  # "tiny", "small", "medium", "large-v3"
         "caminho_whisperfile": "",
         "forcar_transcricao": False,
+        "aceleracao_whisper": "auto",  # "auto", "gpu", "cpu"
+        "backend_gpu_whisper": "auto",  # "auto", "vulkan", "cuda"
         "provedor_traducao": "google",
         "modelo_traducao": "",
     }

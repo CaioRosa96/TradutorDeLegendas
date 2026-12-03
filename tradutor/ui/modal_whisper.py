@@ -9,6 +9,7 @@ from ..config_usuario import PreferenciasUsuario
 from ..i18n import I18n
 from ..idiomas import Idiomas
 from ..transcritores import DiagnosticoAudioWhisper, MotorWhisperfile, RecomendadorModeloWhisper
+from .painel_gpu_whisper import PainelGpuWhisper
 from .tema import CORES
 
 
@@ -125,7 +126,14 @@ class PainelSeletorWhisper(ctk.CTkFrame):
             font=(fonte_ui, 10, "bold"),
             text_color=CORES["texto_secundario"],
         )
-        self.lbl_status.pack(anchor="w", padx=12, pady=(2, 10))
+        self.lbl_status.pack(anchor="w", padx=12, pady=(2, 6))
+
+        self.painel_gpu = PainelGpuWhisper(
+            self,
+            obter_modelo_cb=lambda: self.modelo_selecionado,
+            ao_mudar_estado_cb=self._ao_mudar_estado_cb,
+        )
+        self.painel_gpu.pack(fill="x", pady=(0, 6))
 
     @property
     def modelo_selecionado(self) -> str:
@@ -144,6 +152,16 @@ class PainelSeletorWhisper(ctk.CTkFrame):
 
     def cancelar_download(self):
         self._cancelado = True
+        if hasattr(self, "painel_gpu"):
+            self.painel_gpu.cancelar_download()
+
+    def redefinir_textos(self):
+        """Atualiza dinamicamente os rótulos localizados do seletor Whisper e subpainel GPU."""
+        self.lbl_titulo.configure(text=I18n.t("lbl_modelo_whisper"))
+        self.btn_analisar.configure(text=I18n.t("btn_analisar_video_whisper"))
+        self.atualizar_opcoes()
+        if hasattr(self, "painel_gpu"):
+            self.painel_gpu.redefinir_textos()
 
     def atualizar_opcoes(self):
         self._mapa_rotulo_para_id.clear()
@@ -174,6 +192,8 @@ class PainelSeletorWhisper(ctk.CTkFrame):
         self._atualizar_estado_visual()
         if self._ao_mudar_estado_cb:
             self._ao_mudar_estado_cb()
+        if hasattr(self, "painel_gpu"):
+            self.painel_gpu.atualizar_estado_visual()
 
     def _atualizar_estado_visual(self):
         if self._baixando:
@@ -266,15 +286,22 @@ class PainelSeletorWhisper(ctk.CTkFrame):
             nome_curto, duracao_fmt, idioma_fmt, perfil_txt, diag.ram_livre_gb
         )
         motivo = I18n.t(diag.chave_motivo)
+        linhas_diag = [cabecalho, motivo]
+        if diag.gpu_nome:
+            linhas_diag.append(I18n.t("diag_resumo_gpu").format(diag.gpu_nome, diag.vram_livre_mb))
         self.lbl_diagnostico.configure(
-            text=f"{cabecalho}\n{motivo}",
+            text="\n".join(linhas_diag),
             text_color=CORES["texto_principal"],
         )
 
         PreferenciasUsuario.definir("modelo_whisper", diag.modelo_recomendado)
         self.atualizar_opcoes()
+        if hasattr(self, "painel_gpu"):
+            self.painel_gpu.atualizar_estado_visual()
         if self._ao_mudar_estado_cb:
             self._ao_mudar_estado_cb()
+        if hasattr(self, "painel_gpu"):
+            self.painel_gpu.atualizar_estado_visual()
 
     def iniciar_download(self, ao_concluir_cb=None):
         if self._baixando:
@@ -356,8 +383,8 @@ class ModalConfirmacaoWhisper(ctk.CTkToplevel):
         self._decidido = False
 
         self.title(I18n.t("msg_whisper_perm_titulo"))
-        self.geometry("600x370")
-        self.minsize(560, 340)
+        self.geometry("620x455")
+        self.minsize(560, 405)
         self.configure(fg_color=CORES["bg_janela"])
         self.transient(master)
         self.grab_set()

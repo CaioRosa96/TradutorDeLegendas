@@ -155,5 +155,21 @@
   "lbl_provedor_status_ok": "● 環境変数を検出しました: {0}",
   "lbl_provedor_status_ausente": "○ .env/環境変数が未設定です: {0}",
   "lbl_provedor_status_gratuito": "● 標準の無料エンジンが有効です (APIキー不要)",
-  "btn_abrir_pasta_env": ".env フォルダを開く"
+  "btn_abrir_pasta_env": ".env フォルダを開く",
+  "lbl_aceleracao_whisper": "ハードウェアアクセラレーション:",
+  "opt_whisper_acc_auto": "自動 (利用可能なら GPU)",
+  "opt_whisper_acc_gpu": "GPU 優先 (Vulkan / CUDA)",
+  "opt_whisper_acc_cpu": "CPU のみ (Whisperfile)",
+  "lbl_gpu_detectando": "GPU と利用可能な VRAM を確認しています...",
+  "lbl_gpu_status_pronto": "● GPU 準備完了: {0} (空き {1} MB) — 完全 GPU オフロード有効",
+  "lbl_gpu_status_falta_runtime": "○ 対応 GPU 検出: {0} (空き {1} MB) — Vulkan ランタイム (~20 MB) を取得してください",
+  "lbl_gpu_status_vram_insuf": "○ GPU {0} (空き {1} MB) は {2} (必要 {3} MB) に対して不足 — CPU フォールバック",
+  "lbl_gpu_status_ausente": "○ Vulkan/CUDA 対応 GPU が未検出 — CPU (Whisperfile) で実行します",
+  "lbl_gpu_status_cpu_forcado": "● ユーザー指定により CPU モード固定 (ポータブル Whisperfile)",
+  "btn_baixar_runtime_gpu": "⬇ GPU ランタイム取得",
+  "lbl_baixando_runtime_gpu": "Vulkan GPU ランタイムをダウンロード中... {0}% ({1:.1f}/{2:.1f} MB)",
+  "lbl_runtime_gpu_erro": "✖ GPU ランタイムの導入に失敗しました: {0}",
+  "lbl_runtime_gpu_nao_publicado": "✖ GPU ランタイムが GitHub Releases に未公開です (runtime-gpu ワークフローまたは v2.12.0 を公開してください)。",
+  "diag_resumo_gpu": "GPU: {0} (空き VRAM {1} MB)",
+  "diag_motivo_gpu_ajuste_vram": "推奨: SMALL (GPU の空き VRAM に完全収容するため調整) | 代替: MEDIUM。"
 }

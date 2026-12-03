@@ -71,6 +71,17 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument("--enable-whisper", action="store_true", help="Ativa transcricao Whisperfile se sem legenda.")
     parser.add_argument("--force-whisper", action="store_true", help="Forca transcricao via Whisperfile ignorando legendas embutidas.")
     parser.add_argument(
+        "--whisper-device",
+        choices=["auto", "gpu", "cpu"],
+        default="auto",
+        help="Modo de aceleracao do Whisper (padrao: auto).",
+    )
+    parser.add_argument(
+        "--download-gpu-runtime",
+        action="store_true",
+        help="Autoriza download verificado do runtime GPU Vulkan se o hardware for compativel.",
+    )
+    parser.add_argument(
         "--provider",
         choices=["google", "deepl", "gemini", "openai_compat"],
         default="google",
@@ -254,6 +265,8 @@ def _executar_pipeline_cli(
         forcar_whisper=bool(getattr(args, "force_whisper", False)),
         provedor_traducao=str(getattr(args, "provider", "google") or "google"),
         modelo_traducao=str(getattr(args, "model", "") or ""),
+        aceleracao_whisper=str(getattr(args, "whisper_device", "auto") or "auto"),
+        baixar_runtime_gpu=bool(getattr(args, "download_gpu_runtime", False)),
     )
 
     try:

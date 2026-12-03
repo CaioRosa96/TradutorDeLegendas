@@ -7,7 +7,7 @@ from ..manipulador_midia import ManipuladorMidiaPort, AdaptadorMkvToolNixFFmpeg,
 from ..config import GerenciadorConfig
 from ..config_usuario import PreferenciasUsuario
 from ..idiomas import Idiomas
-from ..transcritores import MotorWhisperfile
+from ..transcritores import FabricaTranscritores, MotorWhisperfile
 
 
 class ProcessadorMkv(ProcessadorArquivoBase):
@@ -117,9 +117,28 @@ class ProcessadorMkv(ProcessadorArquivoBase):
         return self._transcrever_audio_mkv(origem, destino_dir, idioma_origem)
 
     def _transcrever_audio_mkv(self, origem: str, destino_dir: str, idioma_origem: str):
-        """Extrai o áudio do MKV, executa o Whisperfile e retorna o caminho do .srt temporário."""
-        id_modelo = self.config.modelo_whisper_padrao if self.config is not None else None
-        motor_whisper = MotorWhisperfile(id_modelo=id_modelo)
+        """Extrai o áudio do MKV, executa o motor Whisper selecionado (GPU/CPU) e retorna o .srt temporário."""
+        id_modelo = (
+            self.config.modelo_whisper_padrao
+            if self.config is not None
+            else (PreferenciasUsuario.obter("modelo_whisper", "small") or "small")
+        )
+        aceleracao = (
+            self.config.aceleracao_whisper
+            if self.config is not None
+            else (PreferenciasUsuario.obter("aceleracao_whisper", "auto") or "auto")
+        )
+        backend_gpu = PreferenciasUsuario.obter("backend_gpu_whisper", "auto") or "auto"
+        baixar_rt = bool(self.config.baixar_runtime_gpu) if self.config is not None else False
+
+        motor_whisper = FabricaTranscritores.criar(
+            id_modelo=id_modelo,
+            aceleracao=aceleracao,
+            backend_gpu=backend_gpu,
+            baixar_runtime_gpu=baixar_rt,
+            log_cb=self.log,
+            motor_cpu_cls=MotorWhisperfile,
+        )
         if not motor_whisper.esta_disponivel():
             raise RuntimeError(
                 "Transcrição de áudio autorizada, mas o binário Whisperfile não foi encontrado em bin/ ou mkvtoolnix/."

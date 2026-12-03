@@ -155,5 +155,21 @@
   "lbl_provedor_status_ok": "● 检测到环境变量: {0}",
   "lbl_provedor_status_ausente": "○ .env/环境中缺少变量: {0}",
   "lbl_provedor_status_gratuito": "● 默认免费引擎已启用 (无需 API 密钥)",
-  "btn_abrir_pasta_env": "打开 .env 文件夹"
+  "btn_abrir_pasta_env": "打开 .env 文件夹",
+  "lbl_aceleracao_whisper": "硬件加速:",
+  "opt_whisper_acc_auto": "自动 (可用时使用 GPU)",
+  "opt_whisper_acc_gpu": "优先 GPU (Vulkan / CUDA)",
+  "opt_whisper_acc_cpu": "仅限 CPU (Whisperfile)",
+  "lbl_gpu_detectando": "正在检测 GPU 与可用显存...",
+  "lbl_gpu_status_pronto": "● GPU 就绪: {0} (可用 {1} MB) — 已启用全显存卸载",
+  "lbl_gpu_status_falta_runtime": "○ 检测到兼容 GPU: {0} (可用 {1} MB) — 请下载 Vulkan 运行时 (~20 MB)",
+  "lbl_gpu_status_vram_insuf": "○ GPU {0} (可用 {1} MB) 不足以运行 {2} (需 {3} MB) — 回退到 CPU",
+  "lbl_gpu_status_ausente": "○ 未检测到支持 Vulkan/CUDA 的 GPU — 将使用 CPU (Whisperfile)",
+  "lbl_gpu_status_cpu_forcado": "● 用户已强制指定 CPU 模式 (便携版 Whisperfile)",
+  "btn_baixar_runtime_gpu": "⬇ 下载 GPU 运行时",
+  "lbl_baixando_runtime_gpu": "正在下载 Vulkan GPU 运行时... {0}% ({1:.1f}/{2:.1f} MB)",
+  "lbl_runtime_gpu_erro": "✖ 安装 GPU 运行时失败: {0}",
+  "lbl_runtime_gpu_nao_publicado": "✖ GitHub Releases 尚未发布 GPU 运行时 (请运行 runtime-gpu 工作流或发布 v2.12.0)。",
+  "diag_resumo_gpu": "GPU: {0} (可用显存 {1} MB)",
+  "diag_motivo_gpu_ajuste_vram": "推荐: SMALL (已调整以完整放入可用 GPU 显存) | 备选: MEDIUM。"
 }

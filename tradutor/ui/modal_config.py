@@ -19,8 +19,8 @@ class ModalConfiguracoes(ctk.CTkToplevel):
     def __init__(self, master, ao_alterar_idioma_cb=None):
         super().__init__(master)
         self.title(I18n.t("modal_config_titulo"))
-        self.geometry("650x630")
-        self.minsize(590, 560)
+        self.geometry("660x690")
+        self.minsize(600, 580)
         self.configure(fg_color=CORES["bg_janela"])
         self.transient(master)
         self.after(50, self.focus)
