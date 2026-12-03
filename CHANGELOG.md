@@ -4,6 +4,25 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.12.0] - 2026-12-03
+
+### Adicionado
+- Detecção multi-fabricante de GPU (NVIDIA, AMD e Intel) em `tradutor/transcritores/hardware_gpu.py` (`DetectorHardwareGPU` e `InfoGPU`), combinando checagem de `vulkan-1.dll`, `nvidia-smi` (VRAM livre real e `compute_cap`) e leitura 64-bit `HardwareInformation.qwMemorySize` via `winreg` (sem limite de 4 GB do WMI), com tabela calibrada de offload completo (`tiny: 380 MB`, `small: 900 MB`, `medium: 2100 MB`, `large-v3: 3800 MB`).
+- Gerenciador seguro de runtime GPU em `tradutor/transcritores/repositorio_runtime_gpu.py` (`RepositorioRuntimeGpu`) para download sob demanda do pacote Vulkan (`whisper-vulkan-win-x64.zip`) com streaming via `httpx`, validação obrigatória `SHA-256`, proteção contra *Zip Slip* e detecção opcional de CUDA manual em `bin/gpu-cuda/`.
+- Extração local em streaming de pesos `ggml-*.bin` a partir da raiz dos executáveis `.llamafile` em `RepositorioModelosWhisper.garantir_arquivo_modelo_ggml`.
+- Motor `MotorWhisperCpp` (`tradutor/transcritores/whisper_cpp.py`), `TranscritorResiliente` e `FabricaTranscritores` (`tradutor/transcritores/fabrica.py`) com fallback automático para CPU (`MotorWhisperfile`) em falhas de runtime gráfico/VRAM.
+- Flags `--whisper-device` (`auto|gpu|cpu`) e `--download-gpu-runtime` em `tradutor/cli.py`, além dos campos `aceleracao_whisper` e `baixar_runtime_gpu` em `ConfiguracaoPipeline` e `PreferenciasUsuario`.
+- Presenter puro sem Tkinter (`tradutor/ui/whisper_gpu_presenter.py`) e subpainel `PainelGpuWhisper` (`tradutor/ui/painel_gpu_whisper.py`) integrados ao `ModalConfirmacaoWhisper` e `AbaGeralConfig`, com paridade completa nos 5 idiomas (`tradutor/locales/*.json`).
+- Workflow de CI reproduzível `.github/workflows/runtime-gpu.yml` para compilar `whisper-cli.exe` + `ggml-vulkan.dll` (`-DGGML_VULKAN=ON`) e integração na esteira de release (`.github/workflows/release.yml`).
+- Novas suítes unitárias offline: `tests/unit/test_hardware_gpu.py`, `tests/unit/test_repositorio_runtime_gpu.py`, `tests/unit/test_transcritor_whisper_cpp.py` e `tests/unit/test_whisper_gpu_presenter.py`.
+
+### Modificado
+- Atualizado `RecomendadorModeloWhisper` para incluir telemetria GPU/VRAM no diagnóstico e ajustar recomendações `medium -> small` quando a VRAM livre só comportar `small` em offload completo.
+- Atualizado `ProcessadorMkv._transcrever_audio_mkv` para instanciar o motor via `FabricaTranscritores.criar`.
+- Atualizada a versão centralizada em `InfoVersao.NUMERO` para `"2.12.0"`.
+
+---
+
 ## [2.11.0] - 2026-12-03
 
 ### Adicionado

@@ -19,7 +19,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-runtime-gpu:
+    uses: ./.github/workflows/runtime-gpu.yml
+
   build-release:
+    needs: build-runtime-gpu
     runs-on: windows-latest
 
     steps:
@@ -41,10 +45,16 @@ jobs:
         run: |
           pytest tests/unit/ -v
 
+      - name: Baixar runtime GPU Vulkan compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: whisper-vulkan-win-x64
+          path: dist
+
       - name: Compilar Executaveis Standalone (.exe)
         run: |
           python packaging/build.py --alvo todos --onefile
-          Get-ChildItem dist\*.exe | ForEach-Object {
+          Get-ChildItem dist\*.exe, dist\whisper-vulkan-win-x64.zip | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)" | Out-File -FilePath dist\SHA256SUMS.txt -Append -Encoding utf8
           }
@@ -75,5 +85,6 @@ jobs:
           files: |
             dist/TradutorLegendas.exe
             dist/TradutorLegendas_Classico.exe
+            dist/whisper-vulkan-win-x64.zip
             dist/SHA256SUMS.txt
 
