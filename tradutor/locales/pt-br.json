@@ -7,7 +7,6 @@
   "status_pronto": "● Sistema Pronto",
   "arquivo_singular": "arquivo",
   "arquivo_plural": "arquivos",
-
   "sidebar_titulo": "PARÂMETROS DE TRADUÇÃO",
   "origem_lbl": "Idioma de Origem (MKV):",
   "destino_lbl": "Idioma de Destino:",
@@ -15,7 +14,6 @@
   "chk_manter": "Manter legenda (.srt) avulsa",
   "escudo_lbl": "Escudo Anti-Alucinação:",
   "escudo_ativo": "● Glossários Ativos (AniList)",
-
   "fila_titulo": "Fila de Processamento",
   "fila_col_fmt": "FMT",
   "fila_col_arquivo": "ARQUIVO",
@@ -24,7 +22,6 @@
   "btn_add": "+ Adicionar Arquivos",
   "drop_texto": "Arraste e solte vídeos MKV ou legendas SRT/ASS/TXT aqui",
   "drop_sub": "Ou utilize o botão '+ Adicionar Arquivos' acima",
-
   "status_aguardando": "Pronto para processar",
   "btn_console": "▼ Console de Logs",
   "btn_ocultar_console": "▲ Ocultar Logs",
@@ -33,7 +30,6 @@
   "status_iniciando": "Iniciando pipeline assíncrono...",
   "status_concluido": "Processamento concluído com sucesso!",
   "status_cancelando": "Cancelando...",
-
   "modal_tema_titulo": "Visualizar — Temas da Interface",
   "tema_titulo_topo": "ESCOLHA O TEMA VISUAL",
   "tema_subtitulo": "Selecione um dos temas para personalizar a interface:",
@@ -47,7 +43,6 @@
   "tema_alto_contraste_desc": "Fundo preto e texto branco/amarelo para acessibilidade",
   "tema_ms_dos_nome": "MS-DOS Retrô",
   "tema_ms_dos_desc": "Terminal monocromático clássico com fósforo verde",
-
   "modal_config_titulo": "Configurações do Sistema",
   "aba_geral": "Geral & Idioma",
   "aba_sistema": "Sistema & Cache",
@@ -94,7 +89,6 @@
   "btn_github": "Abrir Repositório no GitHub",
   "lbl_versao": "Versão {0}",
   "lbl_licenca": "Licença MIT — Desenvolvido com Python & CustomTkinter",
-
   "modal_grimorio_titulo": "Grimório de Termos e Personagens (Anti-Alucinação)",
   "grimorio_titulo_topo": "GRIMÓRIO DE ENTIDADES & LORE",
   "btn_abrir_explorer": "Abrir Pasta no Explorer",
@@ -103,7 +97,6 @@
   "grimorio_selecione_anime": "Selecione um anime para inspecionar os termos protegidos",
   "grimorio_badge_termos": "Total de {0} termos protegidos pelo Escudo Anti-Alucinação.",
   "grimorio_anime_rotulo": "Anime: {0}",
-
   "aviso_titulo": "Aviso",
   "tipo_todos_suportados": "Todos Suportados",
   "tipo_video_mkv": "Vídeo MKV",
@@ -153,5 +146,14 @@
   "btn_mkv_alterar_pasta": "Selecionar Pasta",
   "btn_mkv_configurar": "Baixar / Configurar",
   "msg_formato_saida_titulo": "Formato de Saída do Vídeo",
-  "msg_formato_saida_corpo": "O arquivo '{0}' está no formato {1}.\n\nDeseja empacotar a saída em .MKV (Recomendado — sem perda de qualidade e compatível com todos os estilos de legenda)?\n\n• Sim: gerar arquivo .MKV\n• Não: manter formato original ({1})"
+  "msg_formato_saida_corpo": "O arquivo '{0}' está no formato {1}.\n\nDeseja empacotar a saída em .MKV (Recomendado — sem perda de qualidade e compatível com todos os estilos de legenda)?\n\n• Sim: gerar arquivo .MKV\n• Não: manter formato original ({1})",
+  "lbl_provedor_traducao": "Motor de tradução:",
+  "opt_provedor_google": "Google Translate (Gratuito)",
+  "opt_provedor_deepl": "DeepL API (.env)",
+  "opt_provedor_gemini": "Gemini API (.env)",
+  "opt_provedor_openai_compat": "OpenAI / Ollama / LM Studio (.env)",
+  "lbl_provedor_status_ok": "● Variável detectada no ambiente: {0}",
+  "lbl_provedor_status_ausente": "○ Variável ausente no .env/ambiente: {0}",
+  "lbl_provedor_status_gratuito": "● Motor gratuito padrão ativo (sem chave de API necessária)",
+  "btn_abrir_pasta_env": "Abrir Pasta .env"
 }

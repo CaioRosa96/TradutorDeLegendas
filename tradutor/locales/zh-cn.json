@@ -7,7 +7,6 @@
   "status_pronto": "● 系统就绪",
   "arquivo_singular": "个文件",
   "arquivo_plural": "个文件",
-
   "sidebar_titulo": "翻译参数",
   "origem_lbl": "源语言 (MKV):",
   "destino_lbl": "目标语言:",
@@ -15,7 +14,6 @@
   "chk_manter": "保留外挂字幕 (.srt)",
   "escudo_lbl": "防幻觉护盾:",
   "escudo_ativo": "● 词汇表生效中 (AniList)",
-
   "fila_titulo": "处理队列",
   "fila_col_fmt": "格式",
   "fila_col_arquivo": "文件",
@@ -24,7 +22,6 @@
   "btn_add": "+ 添加文件",
   "drop_texto": "将 MKV 视频或 SRT/ASS/TXT 字幕拖放到此处",
   "drop_sub": "或点击上方的“+ 添加文件”按钮",
-
   "status_aguardando": "准备就绪",
   "btn_console": "▼ 运行日志",
   "btn_ocultar_console": "▲ 隐藏日志",
@@ -33,7 +30,6 @@
   "status_iniciando": "正在启动异步处理流水线...",
   "status_concluido": "处理已成功完成！",
   "status_cancelando": "正在取消...",
-
   "modal_tema_titulo": "界面外观 — 主题选择",
   "tema_titulo_topo": "选择视觉主题",
   "tema_subtitulo": "选择一个主题以自定义界面样式:",
@@ -47,7 +43,6 @@
   "tema_alto_contraste_desc": "纯黑底色搭配白/黄色文字，适合辅助视力",
   "tema_ms_dos_nome": "MS-DOS 复古",
   "tema_ms_dos_desc": "经典的单色终端风格与复古绿荧光字",
-
   "modal_config_titulo": "系统设置",
   "aba_geral": "通用与语言",
   "aba_sistema": "系统与缓存",
@@ -94,7 +89,6 @@
   "btn_github": "打开 GitHub 仓库",
   "lbl_versao": "版本 {0}",
   "lbl_licenca": "MIT 开源许可证 — 基于 Python 与 CustomTkinter 构建",
-
   "modal_grimorio_titulo": "术语与人物魔导书 (防幻觉)",
   "grimorio_titulo_topo": "实体与背景设定魔导书",
   "btn_abrir_explorer": "在资源管理器中打开",
@@ -103,7 +97,6 @@
   "grimorio_selecione_anime": "选择一部动漫以查看受保护的实体词汇",
   "grimorio_badge_termos": "共有 {0} 个词汇受到防幻觉护盾保护。",
   "grimorio_anime_rotulo": "动漫: {0}",
-
   "aviso_titulo": "提示",
   "tipo_todos_suportados": "所有支持的格式",
   "tipo_video_mkv": "MKV 视频",
@@ -153,5 +146,14 @@
   "btn_mkv_alterar_pasta": "选择文件夹",
   "btn_mkv_configurar": "下载 / 配置",
   "msg_formato_saida_titulo": "视频输出格式",
-  "msg_formato_saida_corpo": "文件 '{0}' 为 {1} 格式。\n\n是否将输出封装为 .MKV 容器（推荐——无画质损失且兼容所有字幕）？\n\n• 是：生成 .MKV 文件\n• 否：保持原始格式 ({1})"
+  "msg_formato_saida_corpo": "文件 '{0}' 为 {1} 格式。\n\n是否将输出封装为 .MKV 容器（推荐——无画质损失且兼容所有字幕）？\n\n• 是：生成 .MKV 文件\n• 否：保持原始格式 ({1})",
+  "lbl_provedor_traducao": "翻译引擎:",
+  "opt_provedor_google": "Google Translate (免费)",
+  "opt_provedor_deepl": "DeepL API (.env)",
+  "opt_provedor_gemini": "Gemini API (.env)",
+  "opt_provedor_openai_compat": "OpenAI / Ollama / LM Studio (.env)",
+  "lbl_provedor_status_ok": "● 检测到环境变量: {0}",
+  "lbl_provedor_status_ausente": "○ .env/环境中缺少变量: {0}",
+  "lbl_provedor_status_gratuito": "● 默认免费引擎已启用 (无需 API 密钥)",
+  "btn_abrir_pasta_env": "打开 .env 文件夹"
 }

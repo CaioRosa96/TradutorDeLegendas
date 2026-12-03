@@ -16,7 +16,7 @@ from .estrategias.fabrica import FabricaProcessadores
 from .idiomas import Idiomas
 from .logger import app_logger
 from .manipulador_mkv import ManipuladorMkv
-from .tradutores.base import ExcecaoDisjuntorAberto
+from .tradutores.base import ExcecaoAutenticacaoProvedor, ExcecaoDisjuntorAberto
 
 
 class CodigoSaidaCli(IntEnum):
@@ -28,6 +28,7 @@ class CodigoSaidaCli(IntEnum):
     ERRO_REDE_OU_DISJUNTOR = 3
     SEM_LEGENDA_DISPONIVEL = 4
     DEPENDENCIA_AUSENTE = 5
+    ERRO_AUTENTICACAO = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +70,13 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument("--keep-external-sub", action="store_true", help="Mantem arquivo de legenda externo.")
     parser.add_argument("--enable-whisper", action="store_true", help="Ativa transcricao Whisperfile se sem legenda.")
     parser.add_argument("--force-whisper", action="store_true", help="Forca transcricao via Whisperfile ignorando legendas embutidas.")
+    parser.add_argument(
+        "--provider",
+        choices=["google", "deepl", "gemini", "openai_compat"],
+        default="google",
+        help="Provedor de traducao (padrao: google).",
+    )
+    parser.add_argument("--model", default="", help="Modelo especifico do provedor (quando aplicavel).")
     parser.add_argument("-y", "--overwrite", action="store_true", help="Sobrescreve arquivos de saida sem perguntar.")
     parser.add_argument(
         "--json-output",
@@ -244,6 +252,8 @@ def _executar_pipeline_cli(
         manter_legenda_externa=bool(args.keep_external_sub),
         habilitar_whisper=bool(args.enable_whisper),
         forcar_whisper=bool(getattr(args, "force_whisper", False)),
+        provedor_traducao=str(getattr(args, "provider", "google") or "google"),
+        modelo_traducao=str(getattr(args, "model", "") or ""),
     )
 
     try:
@@ -303,6 +313,18 @@ def _executar_pipeline_cli(
             error_message="Processamento nao concluido.",
         )
 
+    except ExcecaoAutenticacaoProvedor as e:
+        return _criar_resultado(
+            "ERRO_AUTENTICACAO",
+            CodigoSaidaCli.ERRO_AUTENTICACAO,
+            input_path,
+            dest_norm,
+            args.anime_title,
+            inicio_tempo,
+            source_lang_detected=src_norm,
+            glossary_terms_count=glossary_count,
+            error_message=f"Falha de autenticacao no provedor: {e}",
+        )
     except ExcecaoDisjuntorAberto as e:
         return _criar_resultado(
             "ERRO_REDE_OU_DISJUNTOR",

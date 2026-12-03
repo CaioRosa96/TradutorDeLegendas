@@ -7,7 +7,6 @@
   "status_pronto": "● System Ready",
   "arquivo_singular": "file",
   "arquivo_plural": "files",
-
   "sidebar_titulo": "TRANSLATION PARAMETERS",
   "origem_lbl": "Source Language (MKV):",
   "destino_lbl": "Target Language:",
@@ -15,7 +14,6 @@
   "chk_manter": "Keep external (.srt) subtitle",
   "escudo_lbl": "Anti-Hallucination Shield:",
   "escudo_ativo": "● Active Glossaries (AniList)",
-
   "fila_titulo": "Processing Queue",
   "fila_col_fmt": "FMT",
   "fila_col_arquivo": "FILE",
@@ -24,7 +22,6 @@
   "btn_add": "+ Add Files",
   "drop_texto": "Drag and drop MKV videos or SRT/ASS/TXT subtitles here",
   "drop_sub": "Or use the '+ Add Files' button above",
-
   "status_aguardando": "Ready to process",
   "btn_console": "▼ Log Console",
   "btn_ocultar_console": "▲ Hide Logs",
@@ -33,7 +30,6 @@
   "status_iniciando": "Starting asynchronous pipeline...",
   "status_concluido": "Processing finished successfully!",
   "status_cancelando": "Cancelling...",
-
   "modal_tema_titulo": "View — Interface Themes",
   "tema_titulo_topo": "CHOOSE VISUAL THEME",
   "tema_subtitulo": "Select a theme to customize the interface:",
@@ -47,7 +43,6 @@
   "tema_alto_contraste_desc": "Black background and white/yellow text for accessibility",
   "tema_ms_dos_nome": "MS-DOS Retro",
   "tema_ms_dos_desc": "Classic monochrome terminal with phosphor green",
-
   "modal_config_titulo": "System Settings",
   "aba_geral": "General & Language",
   "aba_sistema": "System & Cache",
@@ -94,7 +89,6 @@
   "btn_github": "Open GitHub Repository",
   "lbl_versao": "Version {0}",
   "lbl_licenca": "MIT License — Built with Python & CustomTkinter",
-
   "modal_grimorio_titulo": "Grimoire of Terms & Characters (Anti-Hallucination)",
   "grimorio_titulo_topo": "ENTITIES & LORE GRIMOIRE",
   "btn_abrir_explorer": "Open Folder in Explorer",
@@ -103,7 +97,6 @@
   "grimorio_selecione_anime": "Select an anime to inspect protected terms",
   "grimorio_badge_termos": "Total of {0} terms protected by Anti-Hallucination Shield.",
   "grimorio_anime_rotulo": "Anime: {0}",
-
   "aviso_titulo": "Notice",
   "tipo_todos_suportados": "All Supported",
   "tipo_video_mkv": "MKV Video",
@@ -153,5 +146,14 @@
   "btn_mkv_alterar_pasta": "Select Folder",
   "btn_mkv_configurar": "Download / Configure",
   "msg_formato_saida_titulo": "Video Output Format",
-  "msg_formato_saida_corpo": "The file '{0}' is in {1} format.\n\nDo you want to remux the output to .MKV (Recommended — zero quality loss and full subtitle compatibility)?\n\n• Yes: generate .MKV file\n• No: keep original format ({1})"
+  "msg_formato_saida_corpo": "The file '{0}' is in {1} format.\n\nDo you want to remux the output to .MKV (Recommended — zero quality loss and full subtitle compatibility)?\n\n• Yes: generate .MKV file\n• No: keep original format ({1})",
+  "lbl_provedor_traducao": "Translation engine:",
+  "opt_provedor_google": "Google Translate (Free)",
+  "opt_provedor_deepl": "DeepL API (.env)",
+  "opt_provedor_gemini": "Gemini API (.env)",
+  "opt_provedor_openai_compat": "OpenAI / Ollama / LM Studio (.env)",
+  "lbl_provedor_status_ok": "● Environment variable detected: {0}",
+  "lbl_provedor_status_ausente": "○ Missing variable in .env/environment: {0}",
+  "lbl_provedor_status_gratuito": "● Default free engine active (no API key required)",
+  "btn_abrir_pasta_env": "Open .env Folder"
 }

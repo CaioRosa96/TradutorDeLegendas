@@ -48,26 +48,48 @@ class CacheTraducoes:
                 )
             ''')
             
-    def _gerar_hash(self, texto: str, src_lang: str, dest_lang: str) -> str:
-        """Gera uma assinatura única (SHA-256) para o bloco de texto + idiomas."""
-        raw = f"{src_lang}_{dest_lang}_{texto}"
+    def _gerar_hash(
+        self,
+        texto: str,
+        src_lang: str,
+        dest_lang: str,
+        provedor: str = "google",
+    ) -> str:
+        """Gera assinatura SHA-256 preservando compatibilidade legada para o provedor Google."""
+        if not provedor or provedor == "google":
+            raw = f"{src_lang}_{dest_lang}_{texto}"
+        else:
+            raw = f"{provedor}_{src_lang}_{dest_lang}_{texto}"
         return hashlib.sha256(raw.encode('utf-8')).hexdigest()
-        
-    def get(self, texto: str, src_lang: str, dest_lang: str) -> str | None:
+
+    def get(
+        self,
+        texto: str,
+        src_lang: str,
+        dest_lang: str,
+        provedor: str = "google",
+    ) -> str | None:
         """Busca uma tradução no cache. Retorna None se não existir."""
-        h = self._gerar_hash(texto, src_lang, dest_lang)
+        h = self._gerar_hash(texto, src_lang, dest_lang, provedor=provedor)
         with closing(self._get_connection()) as conn:
             cursor = conn.execute("SELECT texto_traduzido FROM traducoes WHERE hash_origem=?", (h,))
             row = cursor.fetchone()
             if row:
                 return row[0]
         return None
-        
-    def put(self, texto: str, src_lang: str, dest_lang: str, texto_traduzido: str) -> None:
+
+    def put(
+        self,
+        texto: str,
+        src_lang: str,
+        dest_lang: str,
+        texto_traduzido: str,
+        provedor: str = "google",
+    ) -> None:
         """Salva uma nova tradução no cache."""
         if texto_traduzido is None:
             return
-        h = self._gerar_hash(texto, src_lang, dest_lang)
+        h = self._gerar_hash(texto, src_lang, dest_lang, provedor=provedor)
         with self._lock, closing(self._get_connection()) as conn, conn:
             conn.execute('''
                 INSERT OR REPLACE INTO traducoes 
@@ -75,8 +97,14 @@ class CacheTraducoes:
                 VALUES (?, ?, ?, ?)
             ''', (h, src_lang, dest_lang, texto_traduzido))
 
-    def get_many(self, textos: Sequence[str], src_lang: str, dest_lang: str) -> dict[str, str]:
-        """Busca traduções em lote para múltiplos textos com os mesmos idiomas.
+    def get_many(
+        self,
+        textos: Sequence[str],
+        src_lang: str,
+        dest_lang: str,
+        provedor: str = "google",
+    ) -> dict[str, str]:
+        """Busca traduções em lote para múltiplos textos com os mesmos idiomas e provedor.
 
         Fatia a busca em chunks de até 500 parâmetros para respeitar SQLITE_MAX_VARIABLE_NUMBER.
         Retorna dicionário {texto_original: texto_traduzido}.
@@ -86,7 +114,7 @@ class CacheTraducoes:
 
         hash_para_texto: dict[str, str] = {}
         for t in textos:
-            h = self._gerar_hash(t, src_lang, dest_lang)
+            h = self._gerar_hash(t, src_lang, dest_lang, provedor=provedor)
             hash_para_texto[h] = t
 
         hashes = list(hash_para_texto.keys())
@@ -104,15 +132,22 @@ class CacheTraducoes:
 
         return resultados
 
-    def buscar_lote(self, textos: Sequence[str], src_lang: str = "auto", dest_lang: str = "pt") -> dict[str, str]:
+    def buscar_lote(
+        self,
+        textos: Sequence[str],
+        src_lang: str = "auto",
+        dest_lang: str = "pt",
+        provedor: str = "google",
+    ) -> dict[str, str]:
         """Fachada de busca em lote."""
-        return self.get_many(textos, src_lang, dest_lang)
+        return self.get_many(textos, src_lang, dest_lang, provedor=provedor)
 
     def put_many(
         self,
         itens: Mapping[str, str] | Sequence[tuple[str, str, str, str]],
         src_lang: str = "auto",
         dest_lang: str = "pt",
+        provedor: str = "google",
     ) -> None:
         """Salva múltiplas traduções em lote usando executemany sob RLock em uma única transação.
 
@@ -130,7 +165,7 @@ class CacheTraducoes:
         dados = []
         for texto, item_src, item_dest, texto_traduzido in iteravel:
             if texto_traduzido is not None:
-                h = self._gerar_hash(texto, item_src, item_dest)
+                h = self._gerar_hash(texto, item_src, item_dest, provedor=provedor)
                 dados.append((h, item_src, item_dest, texto_traduzido))
 
         if not dados:
@@ -148,9 +183,10 @@ class CacheTraducoes:
         itens: Mapping[str, str] | Sequence[tuple[str, str, str, str]],
         src_lang: str = "auto",
         dest_lang: str = "pt",
+        provedor: str = "google",
     ) -> None:
         """Fachada para gravação em lote. Aceita dict {texto: traducao} ou lista de tuplas."""
-        self.put_many(itens, src_lang, dest_lang)
+        self.put_many(itens, src_lang, dest_lang, provedor=provedor)
 
     def contar_traducoes(self) -> int:
         """Retorna o número total de traduções armazenadas no cache."""

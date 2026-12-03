@@ -19,8 +19,8 @@ class ModalConfiguracoes(ctk.CTkToplevel):
     def __init__(self, master, ao_alterar_idioma_cb=None):
         super().__init__(master)
         self.title(I18n.t("modal_config_titulo"))
-        self.geometry("650x570")
-        self.minsize(590, 520)
+        self.geometry("650x630")
+        self.minsize(590, 560)
         self.configure(fg_color=CORES["bg_janela"])
         self.transient(master)
         self.after(50, self.focus)
@@ -92,6 +92,14 @@ class ModalConfiguracoes(ctk.CTkToplevel):
     @property
     def cmb_idioma(self):
         return self._aba_geral.cmb_idioma
+
+    @property
+    def cmb_provedor(self):
+        return self._aba_geral.cmb_provedor
+
+    @property
+    def lbl_status_provedor(self):
+        return self._aba_geral.lbl_status_provedor
 
     @property
     def cmb_politica(self):

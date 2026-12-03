@@ -4,12 +4,12 @@ import threading
 
 from .cache import CacheTraducoes
 from .config import GerenciadorConfig
+from .config_usuario import PreferenciasUsuario
 from .contratos import ConfiguracaoPipeline, InteracaoUsuarioPort
 from .estrategias import FabricaProcessadores
 from .idiomas import Idiomas
 from .logger import app_logger
-from .tradutores import MotorTraducaoGoogle
-from .tradutores.base import ExcecaoDisjuntorAberto
+from .tradutores import ExcecaoAutenticacaoProvedor, ExcecaoDisjuntorAberto, FabricaTradutores
 
 
 class OrquestradorTraducoes:
@@ -150,7 +150,18 @@ class OrquestradorTraducoes:
             log(f"INICIANDO PROCESSAMENTO EM LOTE: {total_arquivos} arquivo(s)")
             log("=" * 60)
 
-            engine_compartilhado = MotorTraducaoGoogle(max_retries=GerenciadorConfig.MAX_RETENTATIVAS)
+            if config is not None:
+                provedor = config.provedor_traducao
+                modelo = config.modelo_traducao
+            else:
+                provedor = str(PreferenciasUsuario.obter("provedor_traducao", "google") or "google")
+                modelo = str(PreferenciasUsuario.obter("modelo_traducao", "") or "")
+
+            engine_compartilhado = FabricaTradutores.criar(
+                provedor=provedor,
+                modelo=modelo,
+                max_retries=GerenciadorConfig.MAX_RETENTATIVAS,
+            )
             cache_compartilhado = CacheTraducoes()
 
             for index, origem in enumerate(fila_inicial, 1):
@@ -186,6 +197,9 @@ class OrquestradorTraducoes:
                         log(f"-> Sucesso! Tempo gasto: {elapsed}s.")
                         arquivos_sucesso += 1
 
+                except ExcecaoAutenticacaoProvedor as e:
+                    log(f"[ERRO CRÍTICO] Falha de autenticação/credencial em {os.path.basename(origem)}: {e}. Interrompendo fila.")
+                    break
                 except ExcecaoDisjuntorAberto as e:
                     log(f"[ERRO CRÍTICO] Disjuntor aberto durante {os.path.basename(origem)}: {e}. Interrompendo fila para evitar bloqueio.")
                     break

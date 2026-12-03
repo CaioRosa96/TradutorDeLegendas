@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from ..config import GerenciadorConfig
 from ..contratos import ConfiguracaoPipeline
 from ..servico_traducao import ServicoTraducao
-from ..tradutores import MotorTraducaoGoogle
+from ..tradutores import FabricaTradutores
 from ..idiomas import Idiomas
 
 
@@ -98,7 +98,16 @@ class ProcessadorArquivoBase(ABC):
                 legenda_gerada_nesta_execucao = True
             else:
                 self.log(self.get_translation_message())
-                engine = self.engine or MotorTraducaoGoogle(max_retries=GerenciadorConfig.MAX_RETENTATIVAS)
+                if self.engine is not None:
+                    engine = self.engine
+                else:
+                    provedor = self.config.provedor_traducao if self.config is not None else "google"
+                    modelo = self.config.modelo_traducao if self.config is not None else ""
+                    engine = FabricaTradutores.criar(
+                        provedor=provedor,
+                        modelo=modelo,
+                        max_retries=GerenciadorConfig.MAX_RETENTATIVAS,
+                    )
                 translator_svc = ServicoTraducao(
                     logger=self.log,
                     progress_callback=self.update_progress,

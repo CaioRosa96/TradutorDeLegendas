@@ -33,6 +33,8 @@ class PreferenciasUsuario:
         "modelo_whisper": "small",  # "tiny", "small", "medium", "large-v3"
         "caminho_whisperfile": "",
         "forcar_transcricao": False,
+        "provedor_traducao": "google",
+        "modelo_traducao": "",
     }
 
     _dados = None

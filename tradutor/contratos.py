@@ -62,6 +62,8 @@ class ConfiguracaoPipeline:
     habilitar_whisper: bool = False
     forcar_whisper: bool = False
     modelo_whisper_padrao: str = "small"
+    provedor_traducao: str = "google"
+    modelo_traducao: str = ""
 
 
 @runtime_checkable

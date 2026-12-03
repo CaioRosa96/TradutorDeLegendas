@@ -50,6 +50,8 @@ class ServicoTraducao:
         if engine is None:
             raise ValueError("Um motor de tradução (ITradutor) deve ser fornecido.")
         self._engine = engine
+        raw_id_cache = getattr(engine, "identificador_cache", "google")
+        self._provedor_cache = raw_id_cache if isinstance(raw_id_cache, str) and raw_id_cache else "google"
         self._linhas_traduzidas_sucesso = 0
         self._disjuntor_disparado = False
         self._lock_stats = threading.Lock()
@@ -101,12 +103,41 @@ class ServicoTraducao:
         for idx, texto_original in pares:
             subs[idx].text = self._limpar_quebras(texto_original)
 
+    def _cache_get(self, texto: str, src_lang: str, dest_lang: str) -> str | None:
+        """Consulta cache unitário preservando assinatura legada quando o provedor é google."""
+        if self._provedor_cache in ("", "google"):
+            return self._cache.get(texto, src_lang, dest_lang)
+        try:
+            return self._cache.get(texto, src_lang, dest_lang, provedor=self._provedor_cache)
+        except TypeError:
+            return self._cache.get(texto, src_lang, dest_lang)
+
+    def _cache_get_many(self, textos: list[str], src_lang: str, dest_lang: str) -> dict:
+        """Consulta cache em lote preservando assinatura legada quando o provedor é google."""
+        get_many_fn = getattr(self._cache, "get_many", None)
+        if not callable(get_many_fn):
+            return {}
+        if self._provedor_cache in ("", "google"):
+            res = get_many_fn(textos, src_lang, dest_lang)
+        else:
+            try:
+                res = get_many_fn(textos, src_lang, dest_lang, provedor=self._provedor_cache)
+            except TypeError:
+                res = get_many_fn(textos, src_lang, dest_lang)
+        return res if isinstance(res, dict) else {}
+
     def _salvar_cache_seguro(self, texto: str, src_lang: str, dest_lang: str, traducao: str) -> None:
         """Persiste uma tradução unitária no cache em modo best-effort sem abortar o lote."""
         if "TKGLOSS" in texto or "TKGLOSS" in traducao:
             return
         try:
-            self._cache.put(texto, src_lang, dest_lang, traducao)
+            if self._provedor_cache in ("", "google"):
+                self._cache.put(texto, src_lang, dest_lang, traducao)
+            else:
+                try:
+                    self._cache.put(texto, src_lang, dest_lang, traducao, provedor=self._provedor_cache)
+                except TypeError:
+                    self._cache.put(texto, src_lang, dest_lang, traducao)
         except Exception as e:
             self._logger(f"[Aviso] Falha ao gravar no cache local (ignorada): {e}")
 
@@ -121,7 +152,13 @@ class ServicoTraducao:
         if not itens_limpos:
             return
         try:
-            self._cache.put_many(itens_limpos, src_lang, dest_lang)
+            if self._provedor_cache in ("", "google"):
+                self._cache.put_many(itens_limpos, src_lang, dest_lang)
+            else:
+                try:
+                    self._cache.put_many(itens_limpos, src_lang, dest_lang, provedor=self._provedor_cache)
+                except TypeError:
+                    self._cache.put_many(itens_limpos, src_lang, dest_lang)
         except Exception as e:
             self._logger(f"[Aviso] Falha ao gravar lote no cache local (ignorada): {e}")
 
@@ -134,8 +171,8 @@ class ServicoTraducao:
             for idx, t in zip(lote_indices, textos_preparados)
         ]
         chaves_linhas = [p.texto_mascarado for p in payloads_linhas]
-        cache_parcial = getattr(self._cache, "get_many", lambda *_: {})(chaves_linhas, src_lang, dest_lang)
-        if not isinstance(cache_parcial, dict) or not cache_parcial:
+        cache_parcial = self._cache_get_many(chaves_linhas, src_lang, dest_lang)
+        if not cache_parcial:
             return False, payloads_linhas
 
         if all(c in cache_parcial for c in chaves_linhas):
@@ -247,7 +284,7 @@ class ServicoTraducao:
 
             payload_linha = self._glossary.proteger(texto, id_linha=idx)
             texto_protegido = payload_linha.texto_mascarado
-            r = self._cache.get(texto_protegido, src_lang, dest_lang)
+            r = self._cache_get(texto_protegido, src_lang, dest_lang)
             consultou_rede = False
 
             if not r:
@@ -293,7 +330,7 @@ class ServicoTraducao:
             if self._is_cancelled():
                 return
             try:
-                traduzido = self._cache.get(bloco_protegido, src_lang, dest_lang)
+                traduzido = self._cache_get(bloco_protegido, src_lang, dest_lang)
                 payloads_linhas = None
 
                 if not traduzido:
