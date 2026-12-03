@@ -95,19 +95,41 @@ class ManipuladorMkv:
         return trilhas
 
     @staticmethod
-    def extrair_trilha(caminho_mkv: str, track_id: int, caminho_destino: str) -> str:
+    def _resolver_indice_legenda_ffmpeg(caminho_arquivo: str, track_id: int) -> int | None:
+        """Calcula o índice ordinal da legenda entre as trilhas de legenda para uso em -map 0:s:<idx>."""
+        trilhas = ManipuladorMkv.listar_trilhas(caminho_arquivo)
+        trilhas_legenda = [t for t in trilhas if t.tipo == "subtitles"]
+        for sub_idx, trilha in enumerate(trilhas_legenda):
+            if trilha.id == track_id:
+                return sub_idx
+        return None
+
+    @staticmethod
+    def extrair_trilha(
+        caminho_mkv: str,
+        track_id: int,
+        caminho_destino: str,
+        indice_legenda: int | None = None,
+    ) -> str:
         """Extrai uma trilha específica (.ass, .srt ou áudio) via mkvextract ou ffmpeg."""
         if not caminho_mkv.lower().endswith(".mkv"):
             ffmpeg_bin = ManipuladorMkv._localizar_ffmpeg()
             if ffmpeg_bin:
-                cmd_ff = [ffmpeg_bin, "-y", "-i", caminho_mkv, "-map", f"0:{track_id}", caminho_destino]
-                res_ff = subprocess.run(
-                    cmd_ff, check=False, capture_output=True, text=True,
-                    encoding="utf-8", errors="ignore",
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                sub_idx = (
+                    indice_legenda
+                    if indice_legenda is not None
+                    else ManipuladorMkv._resolver_indice_legenda_ffmpeg(caminho_mkv, track_id)
                 )
-                if res_ff.returncode == 0:
-                    return caminho_destino
+                mapas = [f"0:s:{sub_idx}", f"0:{track_id}"] if sub_idx is not None else [f"0:{track_id}"]
+                for mapa in mapas:
+                    cmd_ff = [ffmpeg_bin, "-y", "-i", caminho_mkv, "-map", mapa, caminho_destino]
+                    res_ff = subprocess.run(
+                        cmd_ff, check=False, capture_output=True, text=True,
+                        encoding="utf-8", errors="ignore",
+                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                    )
+                    if res_ff.returncode == 0:
+                        return caminho_destino
                 raise ValueError("Nenhuma legenda compatível pôde ser extraída deste vídeo.")
 
         _, mkvextract = GerenciadorConfig.get_mkv_bins()
@@ -231,7 +253,12 @@ class ManipuladorMkv:
         caminho_extraido = os.path.join(pasta_destino, f"{nome_base}_ORIGINAL{selected_ext}")
 
         logger("Extraindo trilha original para processamento...")
-        ManipuladorMkv.extrair_trilha(caminho_mkv, track_id, caminho_extraido)
+        if caminho_mkv.lower().endswith(".mkv"):
+            ManipuladorMkv.extrair_trilha(caminho_mkv, track_id, caminho_extraido)
+        else:
+            trilhas_sub_ids = [t.get("id") for t in info.get("tracks", []) if t.get("type") == "subtitles"]
+            sub_idx = trilhas_sub_ids.index(track_id) if track_id in trilhas_sub_ids else None
+            ManipuladorMkv.extrair_trilha(caminho_mkv, track_id, caminho_extraido, indice_legenda=sub_idx)
         return caminho_extraido, idioma_real
 
     @staticmethod

@@ -19,6 +19,11 @@ if errorlevel 1 (
     if errorlevel 1 (
         echo [AVISO] Falha SSL detectada. Tentando contingencia para rede corporativa...
         pip install --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org -r requirements.txt
+        if errorlevel 1 (
+            echo [ERRO] Nao foi possivel instalar as dependencias de requirements.txt.
+            pause
+            exit /b 1
+        )
     )
     copy /y requirements.txt venv\.req_cache >nul
 ) else (

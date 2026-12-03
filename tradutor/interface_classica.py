@@ -1,26 +1,23 @@
-import threading
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+from .estrategias.fabrica import FabricaProcessadores
 from .i18n import I18n
 from .idiomas import Idiomas
 from .som import tocar_som_conclusao
+from .ui.sincronizador_thread import SincronizadorModalThread
+from .versao import InfoVersao
 
 try:
     import winsound
 except ImportError:
     winsound = None
 
-
-ctk.set_appearance_mode("Dark")
-ctk.set_default_color_theme("blue")
-
 try:
     from tkinterdnd2 import TkinterDnD, DND_FILES
     HAS_DND = True
 except ImportError:
     HAS_DND = False
-
 
 
 class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
@@ -35,7 +32,7 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
         super().__init__()
         if HAS_DND:
             self.TkdndVersion = TkinterDnD._require(self)
-        self.title("Tradutor Automático de Legendas (MKV/ASS/SRT)")
+        self.title(InfoVersao.titulo_janela("Tradutor Automático de Legendas"))
         self.geometry("750x550")
 
         self._controller = None
@@ -149,12 +146,14 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
     # ── Ações do Usuário ──────────────────────────────────────────────────
 
     def _select_files(self):
+        padroes_video = " ".join(f"*{ext}" for ext in FabricaProcessadores.EXTENSOES_VIDEO)
+        padroes_legenda = " ".join(f"*{ext}" for ext in FabricaProcessadores.EXTENSOES_LEGENDA)
         files = filedialog.askopenfilenames(
-            title="Selecione os vídeos MKV ou arquivos de legenda",
+            title="Selecione os vídeos ou arquivos de legenda",
             filetypes=[
-                ("Todos Suportados", "*.mkv *.ass *.srt *.txt"),
-                ("Vídeo MKV", "*.mkv"),
-                ("Legenda", "*.ass *.srt *.txt")
+                ("Todos Suportados", f"{padroes_video} {padroes_legenda}"),
+                ("Vídeos", padroes_video),
+                ("Legendas", padroes_legenda),
             ]
         )
         if files:
@@ -172,7 +171,7 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
             return
             
         arquivos = self.tk.splitlist(event.data)
-        extensoes_validas = ('.mkv', '.ass', '.srt', '.txt')
+        extensoes_validas = FabricaProcessadores.EXTENSOES_VIDEO + FabricaProcessadores.EXTENSOES_LEGENDA
         arquivos_validos = [f for f in arquivos if f.lower().endswith(extensoes_validas)]
         
         if arquivos_validos:
@@ -184,7 +183,7 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
             if self._controller:
                 self._controller.on_files_selected(self.files)
         else:
-            messagebox.showwarning("Aviso", "Nenhum arquivo válido suportado (MKV/ASS/SRT).")
+            messagebox.showwarning("Aviso", "Nenhum arquivo válido suportado (MKV/MP4/WEBM/AVI/WMV/ASS/SRT/TXT).")
 
     def _on_start_clicked(self):
         if self._controller:
@@ -245,20 +244,14 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
 
     def ask_overwrite(self, nomes_arquivos):
         """Pergunta ao usuário se deseja sobrescrever arquivos existentes (thread-safe)."""
-        evento = threading.Event()
-        resposta = [False]
-
-        def _ask():
+        def _ask(responder):
             r = messagebox.askyesno(
                 "Arquivo já existe",
                 f"O(s) arquivo(s) abaixo já existe(m):\n\n{nomes_arquivos}\n\nDeseja sobrescrever?"
             )
-            resposta[0] = r
-            evento.set()
+            responder(r)
 
-        self.after(0, _ask)
-        evento.wait()
-        return resposta[0]
+        return SincronizadorModalThread.executar_dialogo(self, _ask, valor_padrao=False)
 
     def on_processing_finished(self):
         """Atualiza a UI após o término do processamento."""
