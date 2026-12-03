@@ -4,6 +4,23 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.11.0] - 2026-12-03
+
+### Adicionado
+- Arquitetura multi-provedor plugável sobre `ITradutor` em `tradutor/tradutores/` com `DisjuntorRede` (`disjuntor.py`), leitura segura de ambiente (`env_config.py`), `FabricaTradutores` (`fabrica.py`) e motores `MotorTraducaoDeepL` (`deepl.py`), `MotorTraducaoGemini` (`gemini.py`) e `MotorTraducaoOpenAICompat` (`openai_compat.py`) sobre `httpx` puro.
+- Arquivo `.env.example` documentando variáveis opcionais (`TDL_DEEPL_API_KEY`, `TDL_GEMINI_API_KEY`, `TDL_GEMINI_MODEL`, `TDL_LLM_BASE_URL`, `TDL_LLM_MODEL`, `TDL_LLM_API_KEY`) e regras no `.gitignore` para `.env` e `.env.local`.
+- Suporte a `--provider`, `--model` e código de saída `6` (`ERRO_AUTENTICACAO`) em `tradutor/cli.py`, além dos campos `provedor_traducao` e `modelo_traducao` em `ConfiguracaoPipeline` e `PreferenciasUsuario`.
+- Seletor de motor de tradução e indicador somente-leitura de disponibilidade de credencial no ambiente em `AbaGeralConfig` (`tradutor/ui/config/aba_geral.py`), com paridade de chaves nos 5 idiomas (`locales/*.json`).
+- Matriz Python `3.11`, `3.12` e `3.13` no workflow de CI (`.github/workflows/tests.yml`).
+- Suíte de testes unitários offline em `tests/unit/test_provedores_traducao.py` com `httpx.MockTransport` cobrindo os 4 motores, sanitização de segredos, fábrica, cache por provedor e CLI.
+
+### Modificado
+- Substituído `googletrans==4.0.0-rc1` (dependente de `httpx==0.13.3` e do módulo removido `cgi`) por `httpx>=0.27.0,<1.0.0` em `requirements.txt` e no novo `MotorTraducaoGoogle`.
+- Particionamento de chave no `CacheTraducoes` por provedor/modelo preservando 100% do hash SHA-256 legado para `"google"`.
+- Atualizados `OrquestradorTraducoes` e `ProcessadorArquivoBase` para instanciar motores via `FabricaTradutores` e interromper filas em `ExcecaoAutenticacaoProvedor`.
+
+---
+
 ## [2.10.0] - 2026-12-03
 
 ### Adicionado

@@ -7,8 +7,8 @@ Este indice organiza os documentos tecnicos e de planejamento do repositorio em 
 ## Planos Ativos (Roadmap)
 
 - [Passo 1 — v2.9.4: Correcoes Pontuais e Confiabilidade](plano_v2_9_4_correcoes_e_confiabilidade.md) (concluido e lancado na tag `v2.9.4`)
-- [Passo 2 — v2.10.0: Refatoracao Estrutural e Manutenibilidade](plano_v2_10_0_refatoracao_estrutural.md) (em execucao)
-- [Passo 3 — v2.11.0: Python 3.13+ e Motores de Traducao Plugaveis](plano_v2_11_0_python313_e_motores_plugaveis.md) (proximo marco)
+- [Passo 2 — v2.10.0: Refatoracao Estrutural e Manutenibilidade](plano_v2_10_0_refatoracao_estrutural.md) (concluido e lancado na tag `v2.10.0`)
+- [Passo 3 — v2.11.0: Python 3.13+ e Motores de Traducao Plugaveis](plano_v2_11_0_python313_e_motores_plugaveis.md) (implementado localmente)
 - [Plano Complementar: Evolucao de Qualidade, Analise Estatica e Governanca](plano_evolucao_qualidade_e_governanca.md)
 - [Ideias Descartadas](ideias_descartadas.md)
 

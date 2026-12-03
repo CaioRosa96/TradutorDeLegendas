@@ -51,7 +51,7 @@ O projeto é estruturado segundo os princípios de separação de responsabilida
 - **Controller (`tradutor/controlador.py`):** Camada mediadora que processa comandos do usuário e sincroniza eventos entre a interface e as regras de negócio.
 - **Model / Orquestrador (`tradutor/orquestrador.py`):** Gerenciador de pipeline que coordena o fluxo em lote de forma desacoplada da interface gráfica.
 - **Estratégias (`tradutor/estrategias/`):** Aplicação do Strategy e Template Method via `FabricaProcessadores`, delegando a lógica especializada para `ProcessadorMkv` ou `ProcessadorSrt`.
-- **Serviço de Tradução (`tradutor/servico_traducao.py`):** Motor assíncrono que abstrai provedores de tradução através da interface `ITradutor`.
+- **Serviço de Tradução (`tradutor/servico_traducao.py` e `tradutor/tradutores/`):** Motor assíncrono que abstrai provedores plugáveis através da interface `ITradutor` (`MotorTraducaoGoogle` sobre `httpx` moderno como padrão gratuito, além de adaptadores opcionais para DeepL, Gemini e endpoints compatíveis com OpenAI via variáveis de ambiente/`.env`).
 - **Transcritores (`tradutor/transcritores/`):** Módulo opt-in desacoplado sob o contrato `ITranscritor` com implementação `MotorWhisperfile` e diagnóstico acústico/hardware em `RecomendadorModeloWhisper`.
 - **Manipulação de Mídia (`tradutor/manipulador_midia.py`):** Porta `ManipuladorMidiaPort` desacoplada com adaptadores para `mkvmerge`, `mkvextract` e `ffmpeg`.
 - **Interface de Linha de Comando Headless (`tradutor/cli.py`):** Execução sem GUI via `--headless` com saídas em JSON (`--json` / `--json-output`), controle de transcrição (`--force-whisper`, `--enable-whisper`) e códigos de saída padronizados.
@@ -62,7 +62,8 @@ O projeto é estruturado segundo os princípios de separação de responsabilida
 ## Instalação e Execução
 
 ### Pré-requisitos
-- Python 3.11 ou superior (caso execute pelo código-fonte).
+- Python 3.11 a 3.13+ (caso execute pelo código-fonte; matriz testada no CI em Python 3.11, 3.12 e 3.13).
+- *(Opcional para motores alternativos)* Crie um arquivo `.env` a partir de [`.env.example`](.env.example) caso deseje usar DeepL, Gemini ou OpenAI/Ollama/LM Studio; o motor padrão Google Translate funciona sem chaves.
 - MKVToolNix e FFmpeg (necessários apenas para processamento de contêineres de vídeo; legendas `.srt`/`.ass`/`.txt` avulsas não exigem ferramentas externas):
   - **Opção 1 (Assistente Integrado na Interface):** Caso os binários não sejam encontrados na pasta local (`mkvtoolnix/` ou `bin/`) nem na pasta padrão (`C:\Program Files\MKVToolNix`), o aplicativo exibe automaticamente uma janela de escolha permitindo **baixá-los sob demanda** ou **selecionar outra pasta** do computador onde já estejam instalados.
   - **Opção 2 (Script `iniciar.bat`):** Detecta a instalação padrão no sistema ou instala automaticamente via `winget`.
@@ -92,7 +93,7 @@ python TradutorLegendas26.py
 
 ## Suíte de Testes e Qualidade
 
-O repositório possui cobertura de **373 testes unitários automatizados** com pytest, além de integração contínua (CI) e publicação automatizada de Releases via GitHub Actions.
+O repositório possui cobertura de **381 testes unitários automatizados** com pytest, além de integração contínua (CI) em matriz Python 3.11–3.13 e publicação automatizada de Releases via GitHub Actions.
 
 ### Testes Unitários
 Os testes rodam de forma 100% offline, utilizando diretórios temporários e injeção de mocks:
@@ -118,6 +119,7 @@ Você também pode rodar os testes diretamente pelo script auxiliar **`testar.ba
 - `test_idiomas.py`: Conversão bidirecional entre códigos ISO-639-2 e códigos do Google Translate.
 - `test_versao.py` e `test_ponto_entrada.py`: Contrato SSOT de versão (`InfoVersao`) e ordem de inicialização dos pontos de entrada.
 - `test_refatoracao_v210.py`: Helpers decompostos de `ServicoTraducao`, funções puras de `cli.py`, submódulos de `tradutor/midia/` e alvo `--alvo cli` em `packaging/build.py`.
+- `test_provedores_traducao.py`: `DisjuntorRede`, leitura/sanitização de `.env`, adaptadores offline (`Google`, `DeepL`, `Gemini`, `OpenAI-compat`) via `httpx.MockTransport`, `FabricaTradutores`, isolamento de cache por provedor e flags `--provider`/`--model` na CLI.
 - `test_boost_regressoes.py`: Suíte consolidada de regressões de concorrência, contratos imutáveis, cancelamento, CLI headless e integridade do pipeline.
 
 ### Teste E2E (End-to-End)
