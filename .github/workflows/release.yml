@@ -19,11 +19,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validar-versao:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validar tag contra InfoVersao.NUMERO
+        env:
+          TAG_ALVO: ${{ github.event.inputs.tag || github.ref_name }}
+          GITHUB_REF_FULL: ${{ github.ref }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          from tradutor.versao import InfoVersao
+
+          esperada = InfoVersao.tag()
+          tag_alvo = os.environ.get("TAG_ALVO", "").strip()
+          ref_full = os.environ.get("GITHUB_REF_FULL", "").strip()
+
+          if tag_alvo != esperada:
+              print(
+                  f"ERRO: Tag '{tag_alvo}' nao coincide com InfoVersao.NUMERO ('{InfoVersao.NUMERO}', esperado '{esperada}').",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          if ref_full.startswith("refs/tags/") and ref_full != f"refs/tags/{esperada}":
+              print(
+                  f"ERRO: Referencia '{ref_full}' nao coincide com 'refs/tags/{esperada}'.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          print(f"OK: Tag '{tag_alvo}' validada contra InfoVersao.NUMERO ({InfoVersao.NUMERO}).")
+          PY
+
   build-runtime-gpu:
+    needs: validar-versao
     uses: ./.github/workflows/runtime-gpu.yml
 
   build-release:
-    needs: build-runtime-gpu
+    needs: [validar-versao, build-runtime-gpu]
     runs-on: windows-latest
 
     steps:
@@ -82,6 +125,7 @@ jobs:
           body_path: release_notes.md
           draft: false
           prerelease: false
+          fail_on_unmatched_files: true
           files: |
             dist/TradutorLegendas.exe
             dist/TradutorLegendas_Classico.exe
