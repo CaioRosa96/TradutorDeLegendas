@@ -1,11 +1,10 @@
 """Janela modal de inspecao e navegacao do Grimorio de Glossarios (Anti-Alucinacao)."""
 
-import os
-
 import customtkinter as ctk
 
 from ..config import GerenciadorConfig
 from ..i18n import I18n
+from .grimorio_presenter import GrimorioPresenter
 from .tema import CORES
 
 
@@ -27,37 +26,13 @@ class ModalGrimorio(ctk.CTkToplevel):
         self._construir_interface()
 
     def _carregar_dados_glossarios(self):
-        """Carrega e indexa os arquivos de termos de animes e termos globais."""
-        self._glossarios.clear()
+        """Carrega e indexa os arquivos de termos de animes e termos globais via presenter."""
         pasta = GerenciadorConfig.garantir_estrutura_glossarios()
-
-        if os.path.exists(GerenciadorConfig.ARQUIVO_GLOSSARIO_PADRAO):
-            termos = self._ler_termos_arquivo(GerenciadorConfig.ARQUIVO_GLOSSARIO_PADRAO)
-            rotulo_global = I18n.t("grimorio_glossario_global")
-            self._glossarios[rotulo_global] = {
-                "caminho": GerenciadorConfig.ARQUIVO_GLOSSARIO_PADRAO,
-                "termos": termos,
-                "tipo": "global",
-            }
-
-        if os.path.exists(pasta):
-            for nome in sorted(os.listdir(pasta)):
-                if nome.lower().endswith(".txt") and nome.lower() != "leia_me.txt":
-                    caminho = os.path.join(pasta, nome)
-                    nome_anime = os.path.splitext(nome)[0]
-                    termos = self._ler_termos_arquivo(caminho)
-                    self._glossarios[nome_anime] = {
-                        "caminho": caminho,
-                        "termos": termos,
-                        "tipo": "anime",
-                    }
-
-    def _ler_termos_arquivo(self, caminho: str) -> list:
-        try:
-            with open(caminho, encoding="utf-8") as f:
-                return [linha.strip() for linha in f if linha.strip() and not linha.startswith("#")]
-        except Exception:
-            return []
+        self._glossarios = GrimorioPresenter.carregar(
+            GerenciadorConfig.ARQUIVO_GLOSSARIO_PADRAO,
+            pasta,
+            I18n.t("grimorio_glossario_global"),
+        )
 
     def _construir_interface(self):
         largura_borda = CORES.get("borda_largura", 1)
@@ -168,8 +143,8 @@ class ModalGrimorio(ctk.CTkToplevel):
         self.txt_termos.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
         self._renderizar_botoes_animes(list(self._glossarios.keys()))
-        if self._glossarios:
-            primeiro = list(self._glossarios.keys())[0]
+        primeiro = GrimorioPresenter.primeiro(self._glossarios)
+        if primeiro is not None:
             self._selecionar_anime(primeiro)
 
     def _renderizar_botoes_animes(self, lista_nomes: list):
@@ -181,11 +156,9 @@ class ModalGrimorio(ctk.CTkToplevel):
             widget.destroy()
 
         for nome in lista_nomes:
-            dados = self._glossarios[nome]
-            qtd = len(dados["termos"])
             btn = ctk.CTkButton(
                 self.scroll_animes,
-                text=f"{nome} [{qtd}]",
+                text=GrimorioPresenter.rotulo_botao(nome, self._glossarios[nome]),
                 anchor="w",
                 font=(fonte_ui, 11),
                 fg_color=CORES["bg_card"],
@@ -200,14 +173,11 @@ class ModalGrimorio(ctk.CTkToplevel):
             btn.pack(fill="x", pady=1)
 
     def _filtrar_lista(self):
-        termo = self.txt_busca.get().strip().lower()
-        filtrados = [n for n in self._glossarios if termo in n.lower()]
-        self._renderizar_botoes_animes(filtrados)
+        self._renderizar_botoes_animes(GrimorioPresenter.filtrar(self._glossarios, self.txt_busca.get()))
 
     def _selecionar_anime(self, nome: str):
         self._anime_selecionado = nome
-        dados = self._glossarios.get(nome, {})
-        termos = dados.get("termos", [])
+        termos = GrimorioPresenter.termos_de(self._glossarios, nome)
 
         rotulo_anime = I18n.t("grimorio_anime_rotulo").format(nome)
         self.lbl_anime_atual.configure(
@@ -220,7 +190,7 @@ class ModalGrimorio(ctk.CTkToplevel):
 
         self.txt_termos.configure(state="normal")
         self.txt_termos.delete("1.0", "end")
-        self.txt_termos.insert("end", "\n".join(termos))
+        self.txt_termos.insert("end", GrimorioPresenter.texto_termos(termos))
         self.txt_termos.configure(state="disabled")
 
     def _abrir_pasta_explorer(self):

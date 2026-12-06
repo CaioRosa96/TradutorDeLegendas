@@ -64,6 +64,9 @@ jobs:
         puros_ui = {
             "tradutor/ui/gerenciador_fila.py",
             "tradutor/ui/whisper_gpu_presenter.py",
+            "tradutor/ui/dependencias_presenter.py",
+            "tradutor/ui/tema_presenter.py",
+            "tradutor/ui/grimorio_presenter.py",
             "tradutor/ui/sincronizador_thread.py",
         }
         linhas_cov = linhas_tot = branches_cov = branches_tot = 0

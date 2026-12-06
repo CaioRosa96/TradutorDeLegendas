@@ -205,12 +205,34 @@ class TestIsolamentoArquiteturalAst:
             ),
             raiz / "ui" / "gerenciador_fila.py",
             raiz / "ui" / "whisper_gpu_presenter.py",
+            raiz / "ui" / "dependencias_presenter.py",
+            raiz / "ui" / "tema_presenter.py",
+            raiz / "ui" / "grimorio_presenter.py",
             raiz / "ui" / "sincronizador_thread.py",
         ]
 
         for arq in alvos:
             arvore = ast.parse(arq.read_text(encoding="utf-8"), filename=str(arq))
             self._validar_sem_toolkit_gui(arvore, str(arq.relative_to(raiz)))
+
+    def test_todo_presenter_da_ui_e_zero_gui(self) -> None:
+        raiz = _raiz_tradutor()
+        presenters = sorted((raiz / "ui").rglob("*_presenter.py"))
+        nomes = {arq.name for arq in presenters}
+        assert {
+            "whisper_gpu_presenter.py",
+            "dependencias_presenter.py",
+            "tema_presenter.py",
+            "grimorio_presenter.py",
+        } <= nomes
+        for arq in presenters:
+            arvore = ast.parse(arq.read_text(encoding="utf-8"), filename=str(arq))
+            self._validar_sem_toolkit_gui(arvore, str(arq.relative_to(raiz)))
+            for mod in self._coletar_imports(arvore):
+                alvo = mod.split(":")[0]
+                assert not alvo.endswith(("tema", "interface")), (
+                    f"Presenter {arq.name} nao deve importar modulos acoplados a GUI: '{mod}'"
+                )
 
     def test_abrir_pasta_no_sistema_delega_e_faz_fallback(self, tmp_path: Path, mocker) -> None:
         inexistente = str(tmp_path / "nao_existe")

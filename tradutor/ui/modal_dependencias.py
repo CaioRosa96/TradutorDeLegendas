@@ -8,6 +8,7 @@ import customtkinter as ctk
 
 from ..i18n import I18n
 from ..instalador_dependencias import InstaladorDependencias
+from .dependencias_presenter import DependenciasPresenter, EstadoUiDependencias
 from .tema import CORES
 
 
@@ -25,9 +26,7 @@ class ModalDependencias(ctk.CTkToplevel):
         self.after(50, self.focus)
 
         self._ao_decidir_cb = ao_decidir_cb
-        self._baixando = False
-        self._cancelado = False
-        self._decidido = False
+        self._presenter = DependenciasPresenter()
 
         self._construir_interface()
         self.protocol("WM_DELETE_WINDOW", self._ao_cancelar)
@@ -126,56 +125,44 @@ class ModalDependencias(ctk.CTkToplevel):
         )
         self.btn_cancelar.pack(fill="x")
 
+    def _aplicar_estado(self, estado: EstadoUiDependencias) -> None:
+        """Renderiza o estado calculado pelo presenter nos widgets do modal."""
+        self.lbl_status.configure(
+            text=I18n.t(estado.chave_status).format(*estado.args_status),
+            text_color=CORES[estado.token_cor],
+        )
+        estado_botoes = "normal" if estado.botoes_habilitados else "disabled"
+        self.btn_baixar.configure(state=estado_botoes)
+        self.btn_outra_pasta.configure(state=estado_botoes)
+        if estado.exibir_progresso:
+            if estado.progresso_indeterminado:
+                self.barra_progresso.configure(mode="indeterminate")
+                self.barra_progresso.pack(fill="x", padx=20, pady=(0, 6), before=self.lbl_status)
+                self.barra_progresso.start()
+            else:
+                self.barra_progresso.set(estado.fracao_progresso)
+
     def _selecionar_outra_pasta(self):
-        if self._baixando:
+        if self._presenter.baixando:
             return
         pasta = filedialog.askdirectory(parent=self, title=I18n.t("btn_dep_outra_pasta"))
-        if not pasta:
+        estado = self._presenter.selecionar_pasta(pasta, InstaladorDependencias.definir_pasta_existente)
+        if estado is None:
             return
-
-        sucesso, caminho_validado = InstaladorDependencias.definir_pasta_existente(pasta)
-        if sucesso:
-            self.lbl_status.configure(
-                text=I18n.t("lbl_dep_sucesso").format(caminho_validado),
-                text_color=CORES["destaque_verde"],
-            )
+        self._aplicar_estado(estado)
+        if estado.chave_status == "lbl_dep_sucesso":
             self._finalizar(True)
-        else:
-            self.lbl_status.configure(
-                text=I18n.t("lbl_dep_pasta_invalida"),
-                text_color=CORES["destaque_vermelho"],
-            )
 
     def _iniciar_download_automatico(self):
-        if self._baixando:
+        estado_inicial = self._presenter.iniciar_download()
+        if estado_inicial is None:
             return
-        self._baixando = True
-        self._cancelado = False
-        self.btn_baixar.configure(state="disabled")
-        self.btn_outra_pasta.configure(state="disabled")
-        self.barra_progresso.configure(mode="indeterminate")
-        self.barra_progresso.pack(fill="x", padx=20, pady=(0, 6), before=self.lbl_status)
-        self.barra_progresso.start()
-        self.lbl_status.configure(
-            text=I18n.t("lbl_dep_instalando_winget"),
-            text_color=CORES["destaque_azul"],
-        )
+        self._aplicar_estado(estado_inicial)
 
         def _progresso(baixados: int, total: int):
-            fracao = min(1.0, baixados / max(1, total))
-            pct = int(fracao * 100)
-            mb_b = baixados / (1024 * 1024)
-            mb_t = total / (1024 * 1024)
+            estado = self._presenter.progresso(baixados, total)
             try:
-                self.after(
-                    0,
-                    lambda: (
-                        self.barra_progresso.set(fracao),
-                        self.lbl_status.configure(
-                            text=I18n.t("lbl_dep_baixando").format(pct, mb_b, mb_t)
-                        ),
-                    ),
-                )
+                self.after(0, lambda: self._aplicar_estado(estado))
             except Exception:
                 pass
 
@@ -183,7 +170,7 @@ class ModalDependencias(ctk.CTkToplevel):
             try:
                 caminho_instalado = InstaladorDependencias.baixar_dependencias(
                     progresso_cb=_progresso,
-                    cancelado_cb=lambda: self._cancelado,
+                    cancelado_cb=lambda: self._presenter.cancelado,
                 )
                 self.after(0, lambda: self._ao_concluir_download(True, caminho_instalado))
             except InterruptedError:
@@ -194,7 +181,7 @@ class ModalDependencias(ctk.CTkToplevel):
         threading.Thread(target=_worker, daemon=True).start()
 
     def _ao_concluir_download(self, sucesso: bool, caminho: str):
-        self._baixando = False
+        estado = self._presenter.concluir_download(sucesso, caminho)
         if not self.winfo_exists():
             return
         try:
@@ -202,26 +189,17 @@ class ModalDependencias(ctk.CTkToplevel):
             self.barra_progresso.pack_forget()
         except Exception:
             pass
+        self._aplicar_estado(estado)
         if sucesso:
-            self.lbl_status.configure(
-                text=I18n.t("lbl_dep_sucesso").format(caminho),
-                text_color=CORES["destaque_verde"],
-            )
             self._finalizar(True)
         else:
-            self.btn_baixar.configure(state="normal")
-            self.btn_outra_pasta.configure(state="normal")
-            self.lbl_status.configure(
-                text=I18n.t("lbl_dep_erro_download"),
-                text_color=CORES["destaque_vermelho"],
-            )
             try:
                 webbrowser.open_new_tab(InstaladorDependencias.URL_PAGINA_OFICIAL_MKVTOOLNIX)
             except Exception:
                 pass
 
     def _ao_cancelar(self):
-        self._cancelado = True
+        self._presenter.cancelar()
         try:
             self.barra_progresso.stop()
         except Exception:
@@ -229,9 +207,8 @@ class ModalDependencias(ctk.CTkToplevel):
         self._finalizar(False)
 
     def _finalizar(self, resolvido: bool):
-        if self._decidido:
+        if not self._presenter.finalizar():
             return
-        self._decidido = True
         try:
             self.grab_release()
             self.destroy()
