@@ -1,8 +1,9 @@
 """Barra de status inferior compacta com progresso continuo, acoes e terminal de logs."""
 
 import customtkinter as ctk
-from .tema import CORES
+
 from ..i18n import I18n
+from .tema import CORES
 
 
 class FooterView(ctk.CTkFrame):

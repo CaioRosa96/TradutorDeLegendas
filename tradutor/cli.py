@@ -6,9 +6,9 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from enum import IntEnum
-from typing import Callable, Optional, Sequence
 
 from .config import GerenciadorConfig
 from .contratos import ConfiguracaoPipeline
@@ -38,15 +38,15 @@ class ResultadoExecucaoCli:
     status: str
     exit_code: int
     input_path: str
-    output_video_path: Optional[str]
-    output_subtitle_path: Optional[str]
-    source_lang_detected: Optional[str]
+    output_video_path: str | None
+    output_subtitle_path: str | None
+    source_lang_detected: str | None
     target_lang: str
-    anime_title_used: Optional[str]
+    anime_title_used: str | None
     glossary_terms_count: int
     used_whisper_transcription: bool
     elapsed_seconds: float
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -104,15 +104,15 @@ def _criar_resultado(
     exit_code: int,
     input_path: str,
     target_lang: str,
-    anime_title: Optional[str],
+    anime_title: str | None,
     inicio_tempo: float,
     *,
-    output_video_path: Optional[str] = None,
-    output_subtitle_path: Optional[str] = None,
-    source_lang_detected: Optional[str] = None,
+    output_video_path: str | None = None,
+    output_subtitle_path: str | None = None,
+    source_lang_detected: str | None = None,
     glossary_terms_count: int = 0,
     used_whisper_transcription: bool = False,
-    error_message: Optional[str] = None,
+    error_message: str | None = None,
 ) -> ResultadoExecucaoCli:
     """Instancia ResultadoExecucaoCli calculando automaticamente a duracao decorrida."""
     return ResultadoExecucaoCli(
@@ -174,7 +174,7 @@ def _validar_precondicoes_video(
     dest_norm: str,
     args: argparse.Namespace,
     inicio_tempo: float,
-) -> Optional[ResultadoExecucaoCli]:
+) -> ResultadoExecucaoCli | None:
     """Verifica dependencias externas e trilhas disponiveis antes de processar videos."""
     if not GerenciadorConfig.check_dependencies():
         return _criar_resultado(
@@ -237,7 +237,7 @@ def _enriquecer_glossario_cli(input_path: str, args: argparse.Namespace, log: Ca
             anilist_id=args.anilist_id,
         )
         if caminho_gloss and os.path.isfile(caminho_gloss):
-            with open(caminho_gloss, "r", encoding="utf-8") as f:
+            with open(caminho_gloss, encoding="utf-8") as f:
                 return sum(1 for line in f if line.strip() and not line.strip().startswith("#"))
     except Exception as e:
         log(f"[AVISO] Falha ao auto-alimentar glossario: {e}")
@@ -368,7 +368,38 @@ def _executar_pipeline_cli(
         )
 
 
-def executar_cli(args_list: Optional[Sequence[str]] = None) -> int:
+def _criar_logger_cli(json_output: bool):
+    """Cria função de logging segura para stdout/stderr no modo CLI."""
+    def log(msg: str) -> None:
+        app_logger.info(msg)
+        if json_output:
+            if sys.stderr is not None:
+                sys.stderr.write(str(msg) + "\n")
+                sys.stderr.flush()
+        elif sys.stdout is not None:
+            print(msg)
+    return log
+
+
+def _emitir_resposta_cli(resultado: ResultadoExecucaoCli, json_output: bool, log) -> int:
+    """Emite o resultado final da execução CLI em JSON ou texto legível."""
+    if json_output:
+        if sys.stdout is not None:
+            sys.stdout.write(json.dumps(asdict(resultado), ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+        return resultado.exit_code
+
+    log(f"Status: {resultado.status} (Exit Code: {resultado.exit_code})")
+    if resultado.error_message:
+        log(f"Erro: {resultado.error_message}")
+    if resultado.output_video_path:
+        log(f"Video final: {resultado.output_video_path}")
+    if resultado.output_subtitle_path:
+        log(f"Legenda final: {resultado.output_subtitle_path}")
+    return resultado.exit_code
+
+
+def executar_cli(args_list: Sequence[str] | None = None) -> int:
     """Ponto de entrada da execucao em modo headless."""
     parser = construir_parser()
     args = parser.parse_args(args_list)
@@ -379,43 +410,20 @@ def executar_cli(args_list: Optional[Sequence[str]] = None) -> int:
     inicio_tempo = time.time()
     input_path = os.path.abspath(args.input)
     json_output = bool(args.json_output)
-
-    def log(msg: str) -> None:
-        app_logger.info(msg)
-        if json_output:
-            if sys.stderr is not None:
-                sys.stderr.write(str(msg) + "\n")
-                sys.stderr.flush()
-        elif sys.stdout is not None:
-            print(msg)
-
-    def responder(resultado: ResultadoExecucaoCli) -> int:
-        if json_output:
-            if sys.stdout is not None:
-                sys.stdout.write(json.dumps(asdict(resultado), ensure_ascii=False) + "\n")
-                sys.stdout.flush()
-        else:
-            log(f"Status: {resultado.status} (Exit Code: {resultado.exit_code})")
-            if resultado.error_message:
-                log(f"Erro: {resultado.error_message}")
-            if resultado.output_video_path:
-                log(f"Video final: {resultado.output_video_path}")
-            if resultado.output_subtitle_path:
-                log(f"Legenda final: {resultado.output_subtitle_path}")
-        return resultado.exit_code
+    log = _criar_logger_cli(json_output)
 
     validacao = _validar_entrada(args, input_path, inicio_tempo)
     if isinstance(validacao, ResultadoExecucaoCli):
-        return responder(validacao)
+        return _emitir_resposta_cli(validacao, json_output, log)
 
     src_norm, dest_norm, is_video = validacao
     if is_video:
         precond = _validar_precondicoes_video(input_path, src_norm, dest_norm, args, inicio_tempo)
         if precond is not None:
-            return responder(precond)
+            return _emitir_resposta_cli(precond, json_output, log)
 
     glossary_count = _enriquecer_glossario_cli(input_path, args, log)
     resultado = _executar_pipeline_cli(
         input_path, is_video, src_norm, dest_norm, args, glossary_count, inicio_tempo, log
     )
-    return responder(resultado)
+    return _emitir_resposta_cli(resultado, json_output, log)

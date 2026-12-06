@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 from datetime import datetime, timedelta
+
 from .config import GerenciadorConfig
 from .versao import InfoVersao
 

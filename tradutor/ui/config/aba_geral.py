@@ -1,6 +1,7 @@
 """Aba de configurações gerais (idioma, preferências, motor de tradução e Whisper local)."""
 
 import os
+
 import customtkinter as ctk
 
 from ...config import GerenciadorConfig

@@ -1,13 +1,13 @@
 import os
 import shutil
 
-from .processador_base import ProcessadorArquivoBase
-from ..manipulador_mkv import ManipuladorMkv
-from ..manipulador_midia import ManipuladorMidiaPort, AdaptadorMkvToolNixFFmpeg, TrilhaMidia
 from ..config import GerenciadorConfig
 from ..config_usuario import PreferenciasUsuario
 from ..idiomas import Idiomas
+from ..manipulador_midia import AdaptadorMkvToolNixFFmpeg, ManipuladorMidiaPort
+from ..manipulador_mkv import ManipuladorMkv
 from ..transcritores import FabricaTranscritores, MotorWhisperfile
+from .processador_base import ProcessadorArquivoBase
 
 
 class ProcessadorMkv(ProcessadorArquivoBase):

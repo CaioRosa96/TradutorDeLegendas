@@ -1,9 +1,12 @@
 """Gerenciador central de temas visuais e paletas de cores calibradas (Desktop Utilitario)."""
 
+from typing import Any
+
 import customtkinter as ctk
+
 from ..config_usuario import PreferenciasUsuario
 
-TEMAS = {
+TEMAS: dict[str, dict[str, Any]] = {
     "escuro": {
         "nome": "Escuro (Grafite)",
         "ctk_mode": "Dark",
@@ -135,7 +138,7 @@ TEMAS = {
 }
 
 _tema_ativo = "escuro"
-CORES = dict(TEMAS[_tema_ativo])
+CORES: dict[str, Any] = dict(TEMAS[_tema_ativo])
 
 
 def obter_tema_ativo() -> str:
@@ -143,7 +146,7 @@ def obter_tema_ativo() -> str:
     return _tema_ativo
 
 
-def definir_tema(nome_tema: str) -> dict:
+def definir_tema(nome_tema: str) -> dict[str, Any]:
     """Atualiza a paleta de cores global ativa, sincroniza o modo CTk e persiste a escolha."""
     global _tema_ativo, CORES
     if nome_tema in TEMAS:
@@ -155,7 +158,7 @@ def definir_tema(nome_tema: str) -> dict:
         except Exception:
             pass
         PreferenciasUsuario.definir("tema", nome_tema)
-        return CORES
+    return CORES
 
 
 def inicializar_tema():

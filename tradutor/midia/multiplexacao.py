@@ -130,4 +130,4 @@ def embutir_legenda(
     except Exception as e:
         if isinstance(e, RuntimeError):
             raise
-        raise RuntimeError(f"Erro ao executar mkvmerge: {e}")
+        raise RuntimeError(f"Erro ao executar mkvmerge: {e}") from e

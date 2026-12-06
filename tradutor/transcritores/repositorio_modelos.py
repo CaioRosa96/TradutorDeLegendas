@@ -2,6 +2,7 @@
 
 import os
 import zipfile
+
 import requests
 
 from ..config import GerenciadorConfig
@@ -94,6 +95,43 @@ class RepositorioModelosWhisper:
                     return os.path.abspath(candidato)
         return None
 
+    @staticmethod
+    def _extrair_entrada_ggml(
+        caminho_exe: str,
+        nome_ggml: str,
+        destino_part: str,
+        progresso_cb,
+        cancelado_cb,
+    ) -> None:
+        with zipfile.ZipFile(caminho_exe, "r") as zf:
+            entrada = next(
+                (
+                    info
+                    for info in zf.infolist()
+                    if not info.is_dir()
+                    and (info.filename == nome_ggml or info.filename.endswith(f"/{nome_ggml}"))
+                ),
+                None,
+            )
+            if entrada is None:
+                raise FileNotFoundError(
+                    f"Peso '{nome_ggml}' não encontrado dentro do pacote '{os.path.basename(caminho_exe)}'."
+                )
+
+            total = int(entrada.file_size or 0)
+            copiados = 0
+            with zf.open(entrada, "r") as origem, open(destino_part, "wb") as destino:
+                while True:
+                    if cancelado_cb and cancelado_cb():
+                        raise InterruptedError("Extração do peso GGML cancelada pelo usuário.")
+                    bloco = origem.read(1024 * 1024)
+                    if not bloco:
+                        break
+                    destino.write(bloco)
+                    copiados += len(bloco)
+                    if progresso_cb and total > 0:
+                        progresso_cb(copiados, total)
+
     @classmethod
     def garantir_arquivo_modelo_ggml(cls, id_modelo: str, progresso_cb=None, cancelado_cb=None) -> str:
         """Garante a presença de ggml-<modelo>.bin extraindo em streaming do .llamafile local se necessário."""
@@ -115,35 +153,7 @@ class RepositorioModelosWhisper:
         destino_part = f"{destino_final}.part"
 
         try:
-            with zipfile.ZipFile(caminho_exe, "r") as zf:
-                entrada = next(
-                    (
-                        info
-                        for info in zf.infolist()
-                        if not info.is_dir()
-                        and (info.filename == nome_ggml or info.filename.endswith(f"/{nome_ggml}"))
-                    ),
-                    None,
-                )
-                if entrada is None:
-                    raise FileNotFoundError(
-                        f"Peso '{nome_ggml}' não encontrado dentro do pacote '{os.path.basename(caminho_exe)}'."
-                    )
-
-                total = int(entrada.file_size or 0)
-                copiados = 0
-                with zf.open(entrada, "r") as origem, open(destino_part, "wb") as destino:
-                    while True:
-                        if cancelado_cb and cancelado_cb():
-                            raise InterruptedError("Extração do peso GGML cancelada pelo usuário.")
-                        bloco = origem.read(1024 * 1024)
-                        if not bloco:
-                            break
-                        destino.write(bloco)
-                        copiados += len(bloco)
-                        if progresso_cb and total > 0:
-                            progresso_cb(copiados, total)
-
+            cls._extrair_entrada_ggml(caminho_exe, nome_ggml, destino_part, progresso_cb, cancelado_cb)
             if os.path.exists(destino_final):
                 os.remove(destino_final)
             os.replace(destino_part, destino_final)

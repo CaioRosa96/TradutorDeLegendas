@@ -1,7 +1,7 @@
 """Janela modal de inspecao e navegacao do Grimorio de Glossarios (Anti-Alucinacao)."""
 
 import os
-import subprocess
+
 import customtkinter as ctk
 
 from ..config import GerenciadorConfig
@@ -54,7 +54,7 @@ class ModalGrimorio(ctk.CTkToplevel):
 
     def _ler_termos_arquivo(self, caminho: str) -> list:
         try:
-            with open(caminho, "r", encoding="utf-8") as f:
+            with open(caminho, encoding="utf-8") as f:
                 return [linha.strip() for linha in f if linha.strip() and not linha.startswith("#")]
         except Exception:
             return []
@@ -225,8 +225,4 @@ class ModalGrimorio(ctk.CTkToplevel):
 
     def _abrir_pasta_explorer(self):
         pasta = GerenciadorConfig.garantir_estrutura_glossarios()
-        if os.path.exists(pasta):
-            try:
-                os.startfile(pasta)
-            except Exception:
-                subprocess.Popen(["explorer", pasta])
+        GerenciadorConfig.abrir_pasta_no_sistema(pasta)

@@ -1,17 +1,19 @@
 import os
 import re
+
 from .config import GerenciadorConfig
 from .contratos import LinhaProtegida
 from .glossario_port import AdaptadorAniListGraphQL, BuscadorEntidadesPort
 
+
 class GerenciadorGlossario:
     """Gerenciador do Dicionário Anti-Tradução (Glossário).
-    
+
     Implementa a técnica de Tokenização Isolada:
     Substitui termos protegidos por tokens alienígenas antes de enviar ao Google,
     e restaura os termos originais após a tradução, impedindo alucinações da API.
     """
-    
+
     def __init__(
         self,
         filepath=None,
@@ -23,7 +25,7 @@ class GerenciadorGlossario:
         self.video_filename = video_filename
         self.habilitar_auto_alimentar = habilitar_auto_alimentar
         self.buscador_entidades = buscador_entidades
-        self.glossario_map = {}
+        self.glossario_map: dict[str, str] = {}
         self.load()
 
     @staticmethod
@@ -31,7 +33,7 @@ class GerenciadorGlossario:
         """Lê diretivas '# Alias: a, b' do glossário em minúsculas para casamento alternativo."""
         aliases: list[str] = []
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 for line in f:
                     limpa = line.strip()
                     if limpa.lower().startswith('# alias:'):
@@ -43,7 +45,7 @@ class GerenciadorGlossario:
 
     def _load_file(self, path):
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 for line in f:
                     line = line.strip()
                     if not line or line.startswith('#'):
@@ -56,11 +58,8 @@ class GerenciadorGlossario:
         except Exception:
             pass
 
-    def load(self):
-        """Carrega os termos do arquivo de glossário global e específicos."""
-        GerenciadorConfig.garantir_estrutura_glossarios(self.filepath)
+    def _garantir_glossario_global(self) -> None:
         if not os.path.exists(self.filepath):
-            # Cria um arquivo de exemplo se não existir
             try:
                 with open(self.filepath, 'w', encoding='utf-8') as f:
                     f.write("# Dicionário / Glossário de Proteção\n")
@@ -75,47 +74,65 @@ class GerenciadorGlossario:
                 pass
         else:
             self._load_file(self.filepath)
-            
-        # Carrega dicionários específicos baseados no nome do vídeo
-        dir_especificos = GerenciadorConfig.DIRETORIO_GLOSSARIOS
-        if not os.path.exists(dir_especificos):
-            try:
-                os.makedirs(dir_especificos, exist_ok=True)
-                with open(os.path.join(dir_especificos, 'LEIA_ME.txt'), 'w', encoding='utf-8') as f:
-                    f.write("Coloque aqui dicionários específicos de animes (ex: Bleach.txt, One Piece.txt).\n")
-                    f.write("Se o nome do vídeo que está sendo traduzido contiver o nome do arquivo, este dicionário será carregado automaticamente junto com o global.\n")
-            except Exception:
-                pass
-                
-        encontrou_especifico = False
-        if self.video_filename and os.path.exists(dir_especificos):
-            video_name_norm = self.video_filename.lower().replace('_', ' ').replace('-', ' ')
-            for arquivo in os.listdir(dir_especificos):
-                if arquivo.lower().endswith(".txt") and arquivo.lower() != "leia_me.txt":
-                    caminho_especifico = os.path.join(dir_especificos, arquivo)
-                    nome_anime = arquivo[:-4].lower().replace('_', ' ').replace('-', ' ')
-                    aliases = [
-                        a.replace('_', ' ').replace('-', ' ')
-                        for a in self._extrair_aliases_arquivo(caminho_especifico)
-                    ]
-                    if nome_anime in video_name_norm or any(alias in video_name_norm for alias in aliases):
-                        self._load_file(caminho_especifico)
-                        encontrou_especifico = True
-            
-        # Se não encontrou na pasta e a busca automática estiver ativada, utiliza o buscador de entidades
-        if self.video_filename and not encontrou_especifico and self.habilitar_auto_alimentar:
-            try:
-                buscador = self.buscador_entidades or AdaptadorAniListGraphQL(
-                    pasta_destino=dir_especificos,
-                    persistir_arquivo=True,
+
+    @staticmethod
+    def _garantir_diretorio_especificos(dir_especificos: str) -> None:
+        if os.path.exists(dir_especificos):
+            return
+        try:
+            os.makedirs(dir_especificos, exist_ok=True)
+            with open(os.path.join(dir_especificos, 'LEIA_ME.txt'), 'w', encoding='utf-8') as f:
+                f.write("Coloque aqui dicionários específicos de animes (ex: Bleach.txt, One Piece.txt).\n")
+                f.write(
+                    "Se o nome do vídeo que está sendo traduzido contiver o nome do arquivo, "
+                    "este dicionário será carregado automaticamente junto com o global.\n"
                 )
-                nomes = buscador.buscar_nomes_proprios(self.video_filename)
-                if nomes:
-                    for nome in nomes:
-                        if nome and nome not in self.glossario_map:
-                            self.glossario_map[nome] = nome
-            except Exception:
-                pass
+        except Exception:
+            pass
+
+    def _carregar_especificos_video(self, dir_especificos: str) -> bool:
+        if not self.video_filename or not os.path.exists(dir_especificos):
+            return False
+        encontrou_especifico = False
+        video_name_norm = self.video_filename.lower().replace('_', ' ').replace('-', ' ')
+        for arquivo in os.listdir(dir_especificos):
+            if not (arquivo.lower().endswith(".txt") and arquivo.lower() != "leia_me.txt"):
+                continue
+            caminho_especifico = os.path.join(dir_especificos, arquivo)
+            nome_anime = arquivo[:-4].lower().replace('_', ' ').replace('-', ' ')
+            aliases = [
+                a.replace('_', ' ').replace('-', ' ')
+                for a in self._extrair_aliases_arquivo(caminho_especifico)
+            ]
+            if nome_anime in video_name_norm or any(alias in video_name_norm for alias in aliases):
+                self._load_file(caminho_especifico)
+                encontrou_especifico = True
+        return encontrou_especifico
+
+    def _auto_alimentar_entidades(self, dir_especificos: str) -> None:
+        try:
+            buscador = self.buscador_entidades or AdaptadorAniListGraphQL(
+                pasta_destino=dir_especificos,
+                persistir_arquivo=True,
+            )
+            nomes = buscador.buscar_nomes_proprios(self.video_filename)
+            for nome in nomes or []:
+                if nome and nome not in self.glossario_map:
+                    self.glossario_map[nome] = nome
+        except Exception:
+            pass
+
+    def load(self):
+        """Carrega os termos do arquivo de glossário global e específicos."""
+        GerenciadorConfig.garantir_estrutura_glossarios(self.filepath)
+        self._garantir_glossario_global()
+
+        dir_especificos = GerenciadorConfig.DIRETORIO_GLOSSARIOS
+        self._garantir_diretorio_especificos(dir_especificos)
+        encontrou_especifico = self._carregar_especificos_video(dir_especificos)
+
+        if self.video_filename and not encontrou_especifico and self.habilitar_auto_alimentar:
+            self._auto_alimentar_entidades(dir_especificos)
 
     _PADRAO_TAGS_FORMATACAO = re.compile(r'(\{[^}\n]+\}|</?[a-zA-Z][^>\n]*>)')
     _PADRAO_TOKEN_RESTAURACAO = re.compile(
@@ -139,7 +156,7 @@ class GerenciadorGlossario:
                 self._regex_combinada = (
                     re.compile(rf'(?i)(?<!\w)(?:{alternativas})(?!\w)') if alternativas else None
                 )
-                mapa_termos = {}
+                mapa_termos: dict[str, tuple[int, str]] = {}
                 for ordem, k in enumerate(chaves_ordenadas):
                     mapa_termos.setdefault(k.lower(), (ordem, self.glossario_map[k]))
                 self._mapa_termos = mapa_termos
@@ -148,7 +165,7 @@ class GerenciadorGlossario:
 
     def apply_shield(self, text):
         """Aplica o escudo substituindo termos e tags de formatação por tokens."""
-        mapping = {}
+        mapping: dict[str, str] = {}
         tem_tags = bool(self._PADRAO_TAGS_FORMATACAO.search(text))
         if not self.glossario_map and not tem_tags:
             return text, mapping
@@ -206,7 +223,7 @@ class GerenciadorGlossario:
             return mapping.get(chave, match.group(0))
 
         final_text = self._PADRAO_TOKEN_RESTAURACAO.sub(repl_restaurar, text)
-            
+
         # Limpa espaços duplos linha a linha preservando quebras \n de borda do lote
         linhas = [re.sub(r'[ \t]+', ' ', linha).strip() for linha in final_text.split('\n')]
         final_text = '\n'.join(linhas)

@@ -4,7 +4,9 @@ import io
 import math
 import struct
 import wave
+from typing import Any
 
+winsound: Any
 try:
     import winsound
 except ImportError:

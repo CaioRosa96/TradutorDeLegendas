@@ -1,6 +1,8 @@
 import os
-from .processador_base import ProcessadorArquivoBase
+
 from ..idiomas import Idiomas
+from .processador_base import ProcessadorArquivoBase
+
 
 class ProcessadorSrt(ProcessadorArquivoBase):
     """Estratégia específica para legendas avulsas (SRT, ASS)."""
@@ -24,7 +26,7 @@ class ProcessadorSrt(ProcessadorArquivoBase):
         extensao = nome_base.rsplit('.', 1)[-1]
         nome_sem_ext = nome_base.rsplit('.', 1)[0]
         sufixo = (Idiomas.normalizar_destino(idioma_destino) or Idiomas.para_google(idioma_destino) or "pt").upper()
-        
+
         return {
             'legenda': os.path.join(destino_dir, f"{nome_sem_ext}_{sufixo}.{extensao}"),
             'video': None

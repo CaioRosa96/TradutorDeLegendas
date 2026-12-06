@@ -12,6 +12,8 @@ from .base import ExcecaoAutenticacaoProvedor, ExcecaoDisjuntorAberto, ITradutor
 from .disjuntor import DisjuntorRede
 from .env_config import sanitizar_erro_http
 
+__all__ = ["ExcecaoDisjuntorAberto", "MotorTraducaoGoogle"]
+
 _URL_GOOGLE_GTX = "https://translate.googleapis.com/translate_a/single"
 
 
@@ -75,10 +77,10 @@ class MotorTraducaoGoogle(ITradutor):
         """Retorna instância de httpx.Client isolada para a thread atual."""
         client = getattr(self._local, "client", None)
         if client is None:
-            kwargs = {"timeout": self._timeout, "follow_redirects": True}
             if self._transport is not None:
-                kwargs["transport"] = self._transport
-            client = httpx.Client(**kwargs)
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True, transport=self._transport)
+            else:
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True)
             self._local.client = client
         return client
 
@@ -157,7 +159,7 @@ class MotorTraducaoGoogle(ITradutor):
                     concluido = True
                     msg = sanitizar_erro_http(str(e))
                     app_logger.error(f"Erro permanente na API do Google: {msg}")
-                    raise RuntimeError(f"Erro permanente na API do Google: {msg}")
+                    raise RuntimeError(f"Erro permanente na API do Google: {msg}") from e
                 except Exception as e:
                     if concluido:
                         raise
@@ -165,7 +167,7 @@ class MotorTraducaoGoogle(ITradutor):
                     if tentativa == self._max_retries - 1:
                         self._record_failure()
                         concluido = True
-                        raise RuntimeError(f"Falha no Google após {self._max_retries} tentativas: {msg}")
+                        raise RuntimeError(f"Falha no Google após {self._max_retries} tentativas: {msg}") from e
 
                     app_logger.warning(f"Google API falhou. Retentando em breve... Erro: {msg}")
                     time.sleep(DisjuntorRede.calcular_atraso_backoff(tentativa))

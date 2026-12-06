@@ -1,9 +1,10 @@
 """Componente de barra de ferramentas superior compacta (estilo utilitario desktop)."""
 
 import customtkinter as ctk
-from .tema import CORES
+
 from ..i18n import I18n
 from ..versao import InfoVersao
+from .tema import CORES
 
 
 class HeaderView(ctk.CTkFrame):
@@ -150,7 +151,7 @@ class HeaderView(ctk.CTkFrame):
 
         self.lbl_status.configure(text_color=cores["texto_secundario"], font=("Consolas", 10))
 
-    def set_status(self, texto: str, cor: str = None):
+    def set_status(self, texto: str, cor: str | None = None):
         """Atualiza a mensagem e cor do indicador de status do cabecalho."""
         if cor is None:
             cor = CORES["texto_secundario"]

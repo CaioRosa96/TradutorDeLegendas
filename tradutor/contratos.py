@@ -1,12 +1,24 @@
 """Contratos de domínio compartilhados entre escudo, serviço de tradução, cache e orquestração."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Protocol, Sequence, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from .manipulador_midia import ManipuladorMidiaPort, TrilhaMidia
+    from .manipulador_midia import ManipuladorMidiaPort as ManipuladorMidiaPort, TrilhaMidia as TrilhaMidia
+
+__all__ = [
+    "CacheTraducaoPort",
+    "ConfiguracaoPipeline",
+    "EscudoTagsPort",
+    "InteracaoUsuarioPort",
+    "LinhaProtegida",
+    "ManipuladorMidiaPort",
+    "ResultadoTraducaoLinha",
+    "TrilhaMidia",
+]
 
 
 def __getattr__(name: str) -> Any:

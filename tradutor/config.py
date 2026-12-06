@@ -1,6 +1,8 @@
 import os
 import shutil
+import subprocess
 import sys
+
 from .config_usuario import PreferenciasUsuario
 
 
@@ -203,3 +205,33 @@ class GerenciadorConfig:
 
         no_path = shutil.which("ffmpeg")
         return os.path.abspath(no_path) if no_path else None
+
+    @classmethod
+    def abrir_pasta_no_sistema(cls, caminho: str) -> bool:
+        """Abre o diretório informado no gerenciador de arquivos do sistema operacional."""
+        if not caminho or not os.path.isdir(caminho):
+            return False
+
+        if os.name == "nt":
+            startfile_fn = getattr(os, "startfile", None)
+            if callable(startfile_fn):
+                try:
+                    startfile_fn(caminho)
+                    return True
+                except OSError:
+                    pass
+            try:
+                subprocess.Popen(
+                    ["explorer", caminho],
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                return True
+            except OSError:
+                return False
+
+        comando = ["open", caminho] if sys.platform == "darwin" else ["xdg-open", caminho]
+        try:
+            subprocess.Popen(comando)
+            return True
+        except OSError:
+            return False

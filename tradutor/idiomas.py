@@ -184,14 +184,14 @@ class Idiomas:
         return list(cls._CODIGOS_ORIGEM_PADRAO)
 
     @classmethod
-    def opcoes_destino_exibicao(cls, idioma_ui: str = None):
+    def opcoes_destino_exibicao(cls, idioma_ui: str | None = None):
         """Retorna lista de rotulos legiveis para o menu suspenso de destino no idioma ativo."""
         idioma = idioma_ui or "pt-br"
         mapa = cls._NOMES_DESTINO_MULTI.get(idioma, cls._NOMES_DESTINO_MULTI["pt-br"])
         return list(mapa.values())
 
     @classmethod
-    def rotular_destino(cls, codigo: str, idioma_ui: str = None) -> str:
+    def rotular_destino(cls, codigo: str, idioma_ui: str | None = None) -> str:
         """Retorna o rotulo de exibicao correspondente ao codigo Google no idioma da UI."""
         cod = (codigo or "pt").strip().lower()
         idioma = idioma_ui or "pt-br"
@@ -199,7 +199,7 @@ class Idiomas:
         return mapa.get(cod, f"{cod.upper()} ({cod})")
 
     @classmethod
-    def abreviar_destino(cls, codigo: str, idioma_ui: str = None) -> str:
+    def abreviar_destino(cls, codigo: str, idioma_ui: str | None = None) -> str:
         """Retorna a abreviação localizada de destino (ex: 'ING' em pt-br, '英' em ja/zh-cn)."""
         rotulo = cls.rotular_destino(codigo, idioma_ui)
         if "(" in rotulo and ")" in rotulo:
@@ -226,7 +226,7 @@ class Idiomas:
         return val.lower()
 
     @classmethod
-    def rotular_origem(cls, codigo_mkv: str, idioma_ui: str = None) -> str:
+    def rotular_origem(cls, codigo_mkv: str, idioma_ui: str | None = None) -> str:
         """Retorna o rotulo amigavel para um codigo de trilha MKV no idioma ativo da UI."""
         cod = (codigo_mkv or "auto").strip().lower()
         idioma = idioma_ui or "pt-br"

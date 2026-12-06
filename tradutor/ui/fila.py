@@ -1,10 +1,12 @@
 """Componentes de gerenciamento da fila em grade tabular densa (estilo utilitario desktop)."""
 
 import os
+
 import customtkinter as ctk
-from .tema import CORES
-from ..idiomas import Idiomas
+
 from ..i18n import I18n
+from ..idiomas import Idiomas
+from .tema import CORES
 
 
 class CardArquivo(ctk.CTkFrame):
@@ -381,7 +383,7 @@ class PainelFilaView(ctk.CTkFrame):
         sufixo = f"({self._total_atual} {termo_arq})"
         self.lbl_titulo.configure(text=f"{I18n.t('fila_titulo')} {sufixo}")
 
-    def redefinir_textos(self, total_arquivos: int = None):
+    def redefinir_textos(self, total_arquivos: int | None = None):
         """Atualiza todos os textos da fila apos troca de idioma."""
         if total_arquivos is not None:
             self._total_atual = total_arquivos

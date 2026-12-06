@@ -1,9 +1,10 @@
-import sqlite3
 import hashlib
 import os
+import sqlite3
 import threading
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
-from typing import Mapping, Sequence
+
 from .config import GerenciadorConfig
 
 
@@ -47,7 +48,7 @@ class CacheTraducoes:
                     data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ''')
-            
+
     def _gerar_hash(
         self,
         texto: str,
@@ -92,8 +93,8 @@ class CacheTraducoes:
         h = self._gerar_hash(texto, src_lang, dest_lang, provedor=provedor)
         with self._lock, closing(self._get_connection()) as conn, conn:
             conn.execute('''
-                INSERT OR REPLACE INTO traducoes 
-                (hash_origem, src_lang, dest_lang, texto_traduzido) 
+                INSERT OR REPLACE INTO traducoes
+                (hash_origem, src_lang, dest_lang, texto_traduzido)
                 VALUES (?, ?, ?, ?)
             ''', (h, src_lang, dest_lang, texto_traduzido))
 
@@ -157,6 +158,7 @@ class CacheTraducoes:
         if not itens:
             return
 
+        iteravel: Iterable[tuple[str, str, str, str]]
         if isinstance(itens, Mapping):
             iteravel = ((txt, src_lang, dest_lang, trad) for txt, trad in itens.items())
         else:
@@ -173,8 +175,8 @@ class CacheTraducoes:
 
         with self._lock, closing(self._get_connection()) as conn, conn:
             conn.executemany('''
-                INSERT OR REPLACE INTO traducoes 
-                (hash_origem, src_lang, dest_lang, texto_traduzido) 
+                INSERT OR REPLACE INTO traducoes
+                (hash_origem, src_lang, dest_lang, texto_traduzido)
                 VALUES (?, ?, ?, ?)
             ''', dados)
 

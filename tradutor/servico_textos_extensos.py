@@ -7,8 +7,8 @@ com controle de concorrência, suporte a cache e fallback resiliente.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Sequence
 
 from .contratos import CacheTraducaoPort
 from .idiomas import Idiomas

@@ -1,8 +1,8 @@
 """Portas e adaptadores para busca de entidades e enriquecimento de glossários."""
 from __future__ import annotations
 
-import os
-from typing import Mapping, Protocol, Sequence, runtime_checkable
+from collections.abc import Mapping, Sequence
+from typing import Protocol, runtime_checkable
 
 from .anilist import (
     buscar_anime,

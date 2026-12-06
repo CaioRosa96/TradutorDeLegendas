@@ -6,7 +6,7 @@ mantendo a hierarquia estrutural de parágrafos, quebras de linha e sentenças.
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 
 class ParticionadorTexto:
@@ -52,24 +52,46 @@ class ParticionadorTexto:
         unidades = self._dividir_em_unidades(texto, 0)
         return self._agrupar_em_blocos(unidades)
 
+    def _fatiar_por_limite(self, trecho: str) -> list[tuple[str, str]]:
+        return [
+            (trecho[i : i + self._limite_caracteres], "")
+            for i in range(0, len(trecho), self._limite_caracteres)
+        ]
+
+    def _incorporar_parte(
+        self,
+        unidades: list[tuple[str, str]],
+        parte_efetiva: str,
+        delimitador: str,
+        nivel: int,
+    ) -> None:
+        if len(parte_efetiva) <= self._limite_caracteres:
+            if parte_efetiva:
+                unidades.append((parte_efetiva, delimitador))
+            elif delimitador:
+                if unidades:
+                    u_ant, d_ant = unidades[-1]
+                    unidades[-1] = (u_ant, d_ant + delimitador)
+                else:
+                    unidades.append(("", delimitador))
+            return
+
+        sub = self._dividir_em_unidades(parte_efetiva, nivel + 1)
+        if sub and delimitador:
+            u_ult, d_ult = sub[-1]
+            sub[-1] = (u_ult, d_ult + delimitador)
+        unidades.extend(sub)
+
     def _dividir_em_unidades(self, trecho: str, nivel: int) -> list[tuple[str, str]]:
         """Divide recursivamente o trecho usando delimitadores ordenados."""
         if not trecho:
             return []
         if len(trecho) <= self._limite_caracteres or nivel >= len(self._DELIMITADORES):
-            if len(trecho) > self._limite_caracteres:
-                return [
-                    (trecho[i : i + self._limite_caracteres], "")
-                    for i in range(0, len(trecho), self._limite_caracteres)
-                ]
-            return [(trecho, "")]
+            return self._fatiar_por_limite(trecho) if len(trecho) > self._limite_caracteres else [(trecho, "")]
 
         sep = self._DELIMITADORES[nivel]
         if sep == "":
-            return [
-                (trecho[i : i + self._limite_caracteres], "")
-                for i in range(0, len(trecho), self._limite_caracteres)
-            ]
+            return self._fatiar_por_limite(trecho)
 
         partes = trecho.split(sep)
         if len(partes) == 1:
@@ -87,21 +109,7 @@ class ParticionadorTexto:
                 parte_efetiva = parte
                 delimitador = sep if tem_proximo else ""
 
-            if len(parte_efetiva) <= self._limite_caracteres:
-                if parte_efetiva:
-                    unidades.append((parte_efetiva, delimitador))
-                elif delimitador:
-                    if unidades:
-                        u_ant, d_ant = unidades[-1]
-                        unidades[-1] = (u_ant, d_ant + delimitador)
-                    else:
-                        unidades.append(("", delimitador))
-            else:
-                sub = self._dividir_em_unidades(parte_efetiva, nivel + 1)
-                if sub and delimitador:
-                    u_ult, d_ult = sub[-1]
-                    sub[-1] = (u_ult, d_ult + delimitador)
-                unidades.extend(sub)
+            self._incorporar_parte(unidades, parte_efetiva, delimitador, nivel)
         return unidades
 
     def _agrupar_em_blocos(self, unidades: list[tuple[str, str]]) -> list[str]:
@@ -135,7 +143,7 @@ class ParticionadorTexto:
         pos = 0
         partes_resultado: list[str] = []
 
-        for b_orig, b_trad in zip(blocos_originais, blocos_traduzidos):
+        for b_orig, b_trad in zip(blocos_originais, blocos_traduzidos, strict=False):
             idx = texto_original.find(b_orig, pos)
             if idx != -1:
                 separador = texto_original[pos:idx]

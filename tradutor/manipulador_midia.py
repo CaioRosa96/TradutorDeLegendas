@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, Protocol, Sequence, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from .config import GerenciadorConfig
 from .manipulador_mkv import ManipuladorMkv
 
 

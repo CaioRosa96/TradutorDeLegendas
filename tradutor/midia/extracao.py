@@ -82,8 +82,8 @@ def extrair_legenda(
         info = inspecionar_container(caminho_mkv)
     except Exception as e:
         if not caminho_mkv.lower().endswith(".mkv"):
-            raise ValueError("Nenhuma legenda (.ass ou .srt) encontrada neste vídeo.")
-        raise RuntimeError(f"Erro ao ler MKV (Verifique dependências): {e}")
+            raise ValueError("Nenhuma legenda (.ass ou .srt) encontrada neste vídeo.") from e
+        raise RuntimeError(f"Erro ao ler MKV (Verifique dependências): {e}") from e
 
     track_id, selected_ext, idioma_real = selecionar_trilha(info, idioma_preferido)
     if track_id is None:
@@ -125,7 +125,7 @@ def extrair_audio(
         info = inspecionar_container(caminho_mkv)
     except Exception as e:
         if caminho_mkv.lower().endswith(".mkv"):
-            raise RuntimeError(f"Erro ao ler MKV (Verifique dependências): {e}")
+            raise RuntimeError(f"Erro ao ler MKV (Verifique dependências): {e}") from e
 
     if info is not None:
         track_id, selected_ext, idioma_real = selecionar_trilha_audio(info, idioma_preferido)

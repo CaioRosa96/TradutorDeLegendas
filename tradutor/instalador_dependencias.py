@@ -1,9 +1,9 @@
 """Servico de diagnostico, vinculacao de pasta customizada e instalacao via winget para MKVToolNix/FFmpeg."""
 
-from dataclasses import dataclass
 import os
 import shutil
 import subprocess
+from dataclasses import dataclass
 
 from .config import GerenciadorConfig
 from .config_usuario import PreferenciasUsuario

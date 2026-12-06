@@ -55,10 +55,10 @@ class MotorTraducaoDeepL(ITradutor):
     def _get_client(self) -> httpx.Client:
         client = getattr(self._local, "client", None)
         if client is None:
-            kwargs = {"timeout": self._timeout, "follow_redirects": True}
             if self._transport is not None:
-                kwargs["transport"] = self._transport
-            client = httpx.Client(**kwargs)
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True, transport=self._transport)
+            else:
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True)
             self._local.client = client
         return client
 
@@ -73,6 +73,32 @@ class MotorTraducaoDeepL(ITradutor):
         if not dest_norm or dest_norm == "auto":
             raise ValueError(f"Idioma de destino inválido para DeepL: '{dest_lang}'")
         return _MAPA_DESTINO_DEEPL.get(dest_norm.lower(), dest_norm.upper())
+
+    def _requisitar_deepl(self, endpoint: str, payload: dict[str, object]) -> tuple[str, bool]:
+        """Executa uma requisição HTTP ao endpoint DeepL e extrai o texto traduzido."""
+        resp = self._get_client().post(
+            endpoint,
+            headers={"Authorization": f"DeepL-Auth-Key {self._api_key}"},
+            json=payload,
+        )
+        if resp.status_code in (401, 403):
+            raise ExcecaoAutenticacaoProvedor(
+                f"Credencial DeepL rejeitada (HTTP {resp.status_code})."
+            )
+        if resp.status_code in (400, 456):
+            return self._erro_permanente_deepl(resp.status_code)
+        if resp.status_code == 429 or resp.status_code >= 500:
+            raise RuntimeError(f"HTTP {resp.status_code} na API DeepL.")
+        resp.raise_for_status()
+
+        traducoes = resp.json().get("translations", [])
+        if not traducoes or not isinstance(traducoes[0], dict) or "text" not in traducoes[0]:
+            raise RuntimeError("Resposta inválida retornada pela API DeepL.")
+        return str(traducoes[0]["text"]), True
+
+    @staticmethod
+    def _erro_permanente_deepl(status_code: int) -> tuple[str, bool]:
+        raise RuntimeError(f"Erro permanente na API DeepL (HTTP {status_code}).")
 
     def translate(self, text: str, src_lang: str, dest_lang: str) -> str:
         if not self._api_key:
@@ -91,40 +117,21 @@ class MotorTraducaoDeepL(ITradutor):
         try:
             for tentativa in range(self._max_retries):
                 try:
-                    resp = self._get_client().post(
-                        endpoint,
-                        headers={"Authorization": f"DeepL-Auth-Key {self._api_key}"},
-                        json=payload,
-                    )
-                    if resp.status_code in (401, 403):
-                        concluido = True
-                        raise ExcecaoAutenticacaoProvedor(
-                            f"Credencial DeepL rejeitada (HTTP {resp.status_code})."
-                        )
-                    if resp.status_code in (400, 456):
-                        concluido = True
-                        raise RuntimeError(f"Erro permanente na API DeepL (HTTP {resp.status_code}).")
-                    if resp.status_code == 429 or resp.status_code >= 500:
-                        raise RuntimeError(f"HTTP {resp.status_code} na API DeepL.")
-                    resp.raise_for_status()
-
-                    traducoes = resp.json().get("translations", [])
-                    if not traducoes or not isinstance(traducoes[0], dict) or "text" not in traducoes[0]:
-                        raise RuntimeError("Resposta inválida retornada pela API DeepL.")
-
+                    texto_traduzido, _ = self._requisitar_deepl(endpoint, payload)
                     self._disjuntor.registrar_sucesso()
                     concluido = True
-                    return str(traducoes[0]["text"])
+                    return texto_traduzido
                 except (ExcecaoAutenticacaoProvedor, ValueError):
                     raise
                 except Exception as e:
-                    if concluido:
+                    if "Erro permanente na API DeepL" in str(e):
+                        concluido = True
                         raise
                     msg = sanitizar_erro_http(str(e), segredos=[self._api_key])
                     if tentativa == self._max_retries - 1:
                         self._disjuntor.registrar_falha()
                         concluido = True
-                        raise RuntimeError(f"Falha no DeepL após {self._max_retries} tentativas: {msg}")
+                        raise RuntimeError(f"Falha no DeepL após {self._max_retries} tentativas: {msg}") from e
                     app_logger.warning(f"DeepL falhou. Retentando... Erro: {msg}")
                     time.sleep(DisjuntorRede.calcular_atraso_backoff(tentativa))
         finally:

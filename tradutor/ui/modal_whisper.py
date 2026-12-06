@@ -3,6 +3,7 @@
 import os
 import threading
 from tkinter import filedialog
+
 import customtkinter as ctk
 
 from ..config_usuario import PreferenciasUsuario
@@ -31,7 +32,7 @@ class PainelSeletorWhisper(ctk.CTkFrame):
         self._baixando = False
         self._analisando = False
         self._cancelado = False
-        self._mapa_rotulo_para_id = {}
+        self._mapa_rotulo_para_id: dict[str, str] = {}
 
         self._construir_widgets()
         self.atualizar_opcoes()
@@ -303,6 +304,47 @@ class PainelSeletorWhisper(ctk.CTkFrame):
         if hasattr(self, "painel_gpu"):
             self.painel_gpu.atualizar_estado_visual()
 
+    def _reportar_progresso_download(self, id_mod: str, baixados: int, total: int):
+        frac = min(max(baixados / total, 0.0), 1.0)
+        pct = int(frac * 100)
+        mb_b = baixados / (1024 * 1024)
+        mb_t = total / (1024 * 1024)
+        texto = I18n.t("lbl_baixando_modelo").format(id_mod.upper(), pct, mb_b, mb_t)
+
+        def _ui():
+            if self.winfo_exists():
+                self.barra_progresso.set(frac)
+                self.lbl_status.configure(text=texto, text_color=CORES["destaque_azul"])
+
+        self.after(0, _ui)
+
+    def _finalizar_download_sucesso(self, id_mod: str, ao_concluir_cb):
+        self._baixando = False
+        if not self.winfo_exists():
+            return
+        self.barra_progresso.pack_forget()
+        self.cmb_modelo.configure(state="normal")
+        PreferenciasUsuario.definir("modelo_whisper", id_mod)
+        self.atualizar_opcoes()
+        if self._ao_mudar_estado_cb:
+            self._ao_mudar_estado_cb()
+        if ao_concluir_cb:
+            ao_concluir_cb(True)
+
+    def _finalizar_download_falha(self, msg_erro: str, ao_concluir_cb):
+        self._baixando = False
+        if not self.winfo_exists():
+            return
+        self.barra_progresso.pack_forget()
+        self.cmb_modelo.configure(state="normal")
+        self.btn_baixar.configure(state="normal")
+        self.lbl_status.configure(
+            text=I18n.t("lbl_download_erro").format(msg_erro[:60]),
+            text_color=CORES["destaque_vermelho"],
+        )
+        if ao_concluir_cb:
+            ao_concluir_cb(False)
+
     def iniciar_download(self, ao_concluir_cb=None):
         if self._baixando:
             return
@@ -315,60 +357,17 @@ class PainelSeletorWhisper(ctk.CTkFrame):
         self.barra_progresso.set(0)
         self.barra_progresso.pack(fill="x", padx=12, pady=(2, 4), before=self.lbl_status)
 
-        def _progresso(baixados: int, total: int):
-            frac = min(max(baixados / total, 0.0), 1.0)
-            pct = int(frac * 100)
-            mb_b = baixados / (1024 * 1024)
-            mb_t = total / (1024 * 1024)
-            texto = I18n.t("lbl_baixando_modelo").format(id_mod.upper(), pct, mb_b, mb_t)
-
-            def _ui():
-                if self.winfo_exists():
-                    self.barra_progresso.set(frac)
-                    self.lbl_status.configure(text=texto, text_color=CORES["destaque_azul"])
-
-            self.after(0, _ui)
-
         def _worker():
             try:
                 MotorWhisperfile.baixar_modelo(
                     id_mod,
-                    progresso_cb=_progresso,
+                    progresso_cb=lambda b, t: self._reportar_progresso_download(id_mod, b, t),
                     cancelado_cb=lambda: self._cancelado,
                 )
-
-                def _sucesso():
-                    self._baixando = False
-                    if not self.winfo_exists():
-                        return
-                    self.barra_progresso.pack_forget()
-                    self.cmb_modelo.configure(state="normal")
-                    PreferenciasUsuario.definir("modelo_whisper", id_mod)
-                    self.atualizar_opcoes()
-                    if self._ao_mudar_estado_cb:
-                        self._ao_mudar_estado_cb()
-                    if ao_concluir_cb:
-                        ao_concluir_cb(True)
-
-                self.after(0, _sucesso)
+                self.after(0, lambda: self._finalizar_download_sucesso(id_mod, ao_concluir_cb))
             except Exception as e:
                 msg_erro = str(e)
-
-                def _falha():
-                    self._baixando = False
-                    if not self.winfo_exists():
-                        return
-                    self.barra_progresso.pack_forget()
-                    self.cmb_modelo.configure(state="normal")
-                    self.btn_baixar.configure(state="normal")
-                    self.lbl_status.configure(
-                        text=I18n.t("lbl_download_erro").format(msg_erro[:60]),
-                        text_color=CORES["destaque_vermelho"],
-                    )
-                    if ao_concluir_cb:
-                        ao_concluir_cb(False)
-
-                self.after(0, _falha)
+                self.after(0, lambda: self._finalizar_download_falha(msg_erro, ao_concluir_cb))
 
         threading.Thread(target=_worker, daemon=True).start()
 

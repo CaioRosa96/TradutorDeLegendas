@@ -1,9 +1,10 @@
 """Painel lateral tecnico de configuracao de parametros de traducao."""
 
 import customtkinter as ctk
-from .tema import CORES
-from ..idiomas import Idiomas
+
 from ..i18n import I18n
+from ..idiomas import Idiomas
+from .tema import CORES
 
 
 class SidebarView(ctk.CTkFrame):

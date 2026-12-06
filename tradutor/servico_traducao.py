@@ -1,15 +1,15 @@
+import asyncio
 import os
 import re
-import asyncio
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pysubs2
 
+from .cache import CacheTraducoes
 from .config import GerenciadorConfig
 from .glossario import GerenciadorGlossario
 from .idiomas import Idiomas
-from .cache import CacheTraducoes
 from .tradutores import ExcecaoDisjuntorAberto
 
 
@@ -168,7 +168,7 @@ class ServicoTraducao:
         """Consulta cache individual por linha (Nível 2) e processa hits totais ou parciais."""
         payloads_linhas = [
             self._glossary.proteger(t, id_linha=idx)
-            for idx, t in zip(lote_indices, textos_preparados)
+            for idx, t in zip(lote_indices, textos_preparados, strict=True)
         ]
         chaves_linhas = [p.texto_mascarado for p in payloads_linhas]
         cache_parcial = self._cache_get_many(chaves_linhas, src_lang, dest_lang)
@@ -176,7 +176,7 @@ class ServicoTraducao:
             return False, payloads_linhas
 
         if all(c in cache_parcial for c in chaves_linhas):
-            for idx, p_linha in zip(lote_indices, payloads_linhas):
+            for idx, p_linha in zip(lote_indices, payloads_linhas, strict=True):
                 r_rest = self._glossary.restaurar(cache_parcial[p_linha.texto_mascarado], p_linha)
                 subs[idx].text = self._limpar_quebras(r_rest.strip())
             with self._lock_stats:
@@ -186,7 +186,7 @@ class ServicoTraducao:
 
         pendentes = []
         acertos_parciais = 0
-        for idx, p_linha in zip(lote_indices, payloads_linhas):
+        for idx, p_linha in zip(lote_indices, payloads_linhas, strict=True):
             if p_linha.texto_mascarado in cache_parcial:
                 r_rest = self._glossary.restaurar(cache_parcial[p_linha.texto_mascarado], p_linha)
                 subs[idx].text = self._limpar_quebras(r_rest.strip())
@@ -215,7 +215,7 @@ class ServicoTraducao:
             sub_linhas = self._normalizar_linhas_traduzidas(sub_trad, len(pendentes))
             if len(sub_linhas) == len(pendentes):
                 novos_lote = {}
-                for (idx, p_linha), linha_bruta in zip(pendentes, sub_linhas):
+                for (idx, p_linha), linha_bruta in zip(pendentes, sub_linhas, strict=True):
                     r_rest = self._glossary.restaurar(linha_bruta, p_linha)
                     f_limpa = self._limpar_quebras(r_rest.strip())
                     subs[idx].text = f_limpa
@@ -277,9 +277,9 @@ class ServicoTraducao:
         self._logger("[Aviso] Dessincronia no lote. Executando fallback sequencial...")
         pausa = getattr(GerenciadorConfig, "PAUSA_FALLBACK_SEGUNDOS", 0.5)
 
-        for pos, (idx, texto) in enumerate(zip(lote_indices, textos_preparados)):
+        for pos, (idx, texto) in enumerate(zip(lote_indices, textos_preparados, strict=True)):
             if self._is_cancelled():
-                self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:])))
+                self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:], strict=True)))
                 break
 
             payload_linha = self._glossary.proteger(texto, id_linha=idx)
@@ -297,7 +297,7 @@ class ServicoTraducao:
                     if self._eh_erro_disjuntor(e):
                         with self._lock_stats:
                             self._disjuntor_disparado = True
-                        self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:])))
+                        self._restaurar_originais(subs, list(zip(lote_indices[pos:], textos_preparados[pos:], strict=True)))
                         break
                     subs[idx].text = self._limpar_quebras(texto)
                     continue
@@ -310,7 +310,7 @@ class ServicoTraducao:
                 self._linhas_traduzidas_sucesso += 1
 
             if self._is_cancelled():
-                self._restaurar_originais(subs, list(zip(lote_indices[pos + 1:], textos_preparados[pos + 1:])))
+                self._restaurar_originais(subs, list(zip(lote_indices[pos + 1:], textos_preparados[pos + 1:], strict=True)))
                 break
             if consultou_rede:
                 await asyncio.sleep(pausa)
@@ -330,19 +330,24 @@ class ServicoTraducao:
             if self._is_cancelled():
                 return
             try:
-                traduzido = self._cache_get(bloco_protegido, src_lang, dest_lang)
+                traduzido_cache = self._cache_get(bloco_protegido, src_lang, dest_lang)
                 payloads_linhas = None
 
-                if not traduzido:
+                if traduzido_cache:
+                    traduzido: str = traduzido_cache
+                else:
                     tratado_n2, payloads_linhas = await self._tentar_cache_nivel2(
                         loop, executor, lote_indices, textos_preparados, subs, pbar_lock, src_lang, dest_lang
                     )
                     if tratado_n2:
                         return
 
-                    traduzido = await loop.run_in_executor(
+                    traduzido_bruto = await loop.run_in_executor(
                         executor, self._engine.translate, bloco_protegido, src_lang, dest_lang
                     )
+                    if traduzido_bruto is None:
+                        raise RuntimeError("Motor de tradução retornou resposta nula.")
+                    traduzido = str(traduzido_bruto)
                     if not payload_bloco.possui_tokens:
                         self._salvar_cache_seguro(bloco_protegido, src_lang, dest_lang, traduzido)
 
@@ -351,14 +356,14 @@ class ServicoTraducao:
                 frases_limpas = [self._limpar_quebras(f.strip()) for f in linhas_retornadas]
 
                 if len(frases_limpas) == len(lote_indices):
-                    for idx, frase_limpa in zip(lote_indices, frases_limpas):
+                    for idx, frase_limpa in zip(lote_indices, frases_limpas, strict=True):
                         subs[idx].text = frase_limpa
                     with self._lock_stats:
                         self._linhas_traduzidas_sucesso += len(lote_indices)
                     if payloads_linhas:
                         novos_individuais = {
                             p_linha.texto_mascarado: frase_limpa
-                            for p_linha, frase_limpa in zip(payloads_linhas, frases_limpas)
+                            for p_linha, frase_limpa in zip(payloads_linhas, frases_limpas, strict=True)
                             if not p_linha.possui_tokens and p_linha.texto_mascarado
                         }
                         self._salvar_lote_cache_seguro(novos_individuais, src_lang, dest_lang)
@@ -371,7 +376,7 @@ class ServicoTraducao:
                     with self._lock_stats:
                         self._disjuntor_disparado = True
                 self._logger(f"[Erro Crítico] Lote ignorado. Motivo: {e}")
-                self._restaurar_originais(subs, list(zip(lote_indices, textos_preparados)))
+                self._restaurar_originais(subs, list(zip(lote_indices, textos_preparados, strict=True)))
 
         self._avancar_progresso(pbar_lock, len(lote_indices))
 

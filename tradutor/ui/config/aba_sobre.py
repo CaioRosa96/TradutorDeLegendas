@@ -2,6 +2,7 @@
 
 import threading
 import webbrowser
+
 import customtkinter as ctk
 
 from ...atualizador import VerificadorAtualizacao

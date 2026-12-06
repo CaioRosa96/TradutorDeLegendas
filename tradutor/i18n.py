@@ -6,6 +6,7 @@ para todos os textos da interface gráfica, modais e diálogos do sistema.
 
 import json
 import os
+
 from .config_usuario import PreferenciasUsuario
 
 
@@ -13,7 +14,7 @@ class I18n:
     """Central leve de internacionalização com carregamento sob demanda de catálogos."""
 
     _idioma_ativo = "pt-br"
-    _cache_locales = {}
+    _cache_locales: dict[str, dict[str, str]] = {}
     _diretorio_locales = os.path.join(os.path.dirname(os.path.abspath(__file__)), "locales")
 
     IDIOMAS_SUPORTADOS = {
@@ -64,7 +65,7 @@ class I18n:
         caminho = os.path.join(cls._diretorio_locales, f"{codigo}.json")
         if os.path.exists(caminho):
             try:
-                with open(caminho, "r", encoding="utf-8") as f:
+                with open(caminho, encoding="utf-8") as f:
                     dados = json.load(f)
                     cls._cache_locales[codigo] = dados
                     return dados

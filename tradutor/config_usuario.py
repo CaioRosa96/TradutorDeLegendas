@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 import time
+from typing import Any
 
 _DIRETORIO_BASE = (
     os.path.dirname(sys.executable)
@@ -51,7 +52,7 @@ class PreferenciasUsuario:
 
             if os.path.exists(cls.ARQUIVO_PREFERENCIAS):
                 try:
-                    with open(cls.ARQUIVO_PREFERENCIAS, "r", encoding="utf-8") as f:
+                    with open(cls.ARQUIVO_PREFERENCIAS, encoding="utf-8") as f:
                         carregado = json.load(f)
                         cls._dados = {**cls.PADRAO, **carregado}
                         return cls._dados
@@ -62,7 +63,7 @@ class PreferenciasUsuario:
             return cls._dados
 
     @classmethod
-    def salvar(cls, novos_dados: dict = None):
+    def salvar(cls, novos_dados: dict[str, Any] | None = None):
         """Salva as preferencias no arquivo JSON local com escrita atomica."""
         with cls._lock:
             dados = cls.carregar()

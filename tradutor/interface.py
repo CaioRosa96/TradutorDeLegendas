@@ -5,44 +5,46 @@ visuais especializados (Header, Sidebar, Fila, Footer e Modais) e o ControladorA
 """
 
 import os
-import threading
 from tkinter import filedialog, messagebox
+from typing import TYPE_CHECKING
+
 import customtkinter as ctk
 
 try:
-    from tkinterdnd2 import TkinterDnD, DND_FILES
+    from tkinterdnd2 import DND_FILES, TkinterDnD
     HAS_DND = True
 except ImportError:
     HAS_DND = False
 
-try:
-    import winsound
-except ImportError:
-    winsound = None
+if TYPE_CHECKING:
+    class _BaseDnD:
+        pass
+else:
+    _BaseDnD = TkinterDnD.DnDWrapper if HAS_DND else object
 
-from .ui import (
-    CORES,
-    HeaderView,
-    SidebarView,
-    PainelFilaView,
-    FooterView,
-    ModalGrimorio,
-    ModalConfiguracoes,
-    ModalTemas,
-    ModalConfirmacaoWhisper,
-    ModalDependencias,
-    SincronizadorModalThread,
-    GerenciadorFila,
-)
 from .config import GerenciadorConfig
 from .config_usuario import PreferenciasUsuario
-from .idiomas import Idiomas
 from .i18n import I18n
+from .idiomas import Idiomas
 from .som import tocar_som_conclusao
+from .ui import (
+    CORES,
+    FooterView,
+    GerenciadorFila,
+    HeaderView,
+    ModalConfiguracoes,
+    ModalConfirmacaoWhisper,
+    ModalDependencias,
+    ModalGrimorio,
+    ModalTemas,
+    PainelFilaView,
+    SidebarView,
+    SincronizadorModalThread,
+)
 from .versao import InfoVersao
 
 
-class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
+class InterfaceGrafica(ctk.CTk, _BaseDnD):
     """View layer: Janela principal e mediadora de eventos da interface visual."""
 
     def __init__(self):
@@ -302,7 +304,7 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
 
     def update_language_options(self, langs: list):
         """Atualiza a lista de idiomas disponiveis detectados nos MKVs sem ocultar opcoes manuais."""
-        langs_definidos = [l for l in langs if l and l.lower() != "und"]
+        langs_definidos = [idioma for idioma in langs if idioma and idioma.lower() != "und"]
         opcoes = ["auto"] + langs_definidos
         for padrao in Idiomas.opcoes_origem_padrao():
             if padrao not in opcoes:

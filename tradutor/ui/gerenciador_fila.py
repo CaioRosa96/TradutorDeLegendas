@@ -1,7 +1,7 @@
 """Gerenciamento desacoplado de estado da fila de arquivos e configurações de IA por arquivo."""
 
 import os
-from typing import Sequence
+from collections.abc import Iterable, Sequence
 
 
 class GerenciadorFila:
@@ -91,7 +91,7 @@ class GerenciadorFila:
         """Retorna o modelo Whisper associado ao arquivo, se houver."""
         return self._modelos_ia_por_arquivo.get(caminho)
 
-    def definir_arquivos_sem_legenda(self, caminhos: Sequence[str]):
+    def definir_arquivos_sem_legenda(self, caminhos: Iterable[str]):
         """Atualiza o conjunto de arquivos sem legenda embutida."""
         self._arquivos_sem_legenda = set(caminhos)
 

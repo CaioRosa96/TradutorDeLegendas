@@ -1,7 +1,8 @@
 """Utilitário de sincronização thread-safe entre worker threads e o loop principal da UI."""
 
 import threading
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 class SincronizadorModalThread:
@@ -10,7 +11,7 @@ class SincronizadorModalThread:
     @staticmethod
     def executar_dialogo(
         widget_pai: Any,
-        acao_ui: Callable[[Callable[[Any], None]], None],
+        acao_ui: Callable[[Callable[[Any], None]], Any],
         valor_padrao: Any = None,
         timeout: float | None = None,
     ) -> Any:

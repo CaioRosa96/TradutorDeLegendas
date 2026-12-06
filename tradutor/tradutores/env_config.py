@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Sequence
+from collections.abc import Sequence
 from urllib.parse import urlparse
 
 from ..config import GerenciadorConfig
@@ -28,7 +28,7 @@ def carregar_env_local(caminho_env: str | None = None) -> dict[str, str]:
 
     variaveis: dict[str, str] = {}
     try:
-        with open(caminho, "r", encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8") as f:
             for linha in f:
                 bruta = linha.strip()
                 if not bruta or bruta.startswith("#") or "=" not in bruta:

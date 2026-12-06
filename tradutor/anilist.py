@@ -1,7 +1,10 @@
 import os
 import re
+from typing import Any
+
 from .config import GerenciadorConfig
 
+requests: Any
 try:
     import requests
 except ImportError:
@@ -190,7 +193,7 @@ def _atualizar_glossario_existente(
     caminho_arquivo: str, lista_ordenada: list[str], alias_candidato: str | None
 ) -> None:
     """Mescla novos personagens e alias em um glossário existente preservando customizações."""
-    with open(caminho_arquivo, "r", encoding="utf-8") as f:
+    with open(caminho_arquivo, encoding="utf-8") as f:
         linhas = f.read().splitlines()
 
     termos_existentes: set[str] = set()

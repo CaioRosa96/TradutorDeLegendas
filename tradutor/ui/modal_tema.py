@@ -2,8 +2,8 @@
 
 import customtkinter as ctk
 
-from .tema import TEMAS, obter_tema_ativo, definir_tema, CORES
 from ..i18n import I18n
+from .tema import CORES, TEMAS, definir_tema, obter_tema_ativo
 
 
 class ModalTemas(ctk.CTkToplevel):

@@ -27,6 +27,7 @@ class ControladorApp:
     def _verificar_atualizacao_assincrona(self):
         """Consulta a API do GitHub Releases em segundo plano e notifica a View se houver nova versão."""
         import threading
+
         from .atualizador import VerificadorAtualizacao
 
         def _worker():
@@ -71,6 +72,7 @@ class ControladorApp:
     def on_files_selected(self, files):
         """Varre arquivos de vídeo de forma assíncrona em busca de idiomas e trilhas de legenda."""
         import threading
+
         from .estrategias.fabrica import FabricaProcessadores
         from .manipulador_mkv import ManipuladorMkv
 

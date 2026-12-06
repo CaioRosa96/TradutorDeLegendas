@@ -120,6 +120,53 @@ class MotorWhisperfile(ITranscritor):
             except Exception:
                 pass
 
+    def _executar_cancelavel(
+        self,
+        comando: list[str],
+        inicio: float,
+        cancelado_cb: Callable[[], bool],
+    ) -> tuple[int, str, str]:
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="ignore") as out_f, \
+             tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="ignore") as err_f:
+            proc = subprocess.Popen(
+                comando,
+                stdout=out_f,
+                stderr=err_f,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+            try:
+                while proc.poll() is None:
+                    if cancelado_cb():
+                        raise RuntimeError("Transcrição via Whisperfile cancelada pelo usuário.")
+                    if (time.time() - inicio) > self._timeout_segundos:
+                        raise subprocess.TimeoutExpired(comando, self._timeout_segundos)
+                    time.sleep(0.1)
+
+                retcode = proc.returncode
+                return retcode, self._ler_arquivo_temp(out_f), self._ler_arquivo_temp(err_f)
+            except Exception:
+                self._encerrar_processo(proc)
+                raise
+
+    @staticmethod
+    def _ler_arquivo_temp(arquivo) -> str:
+        try:
+            arquivo.seek(0)
+            return arquivo.read()
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _resolver_caminho_srt(caminho_audio: str) -> str:
+        caminho_srt = f"{caminho_audio}.srt"
+        if os.path.exists(caminho_srt):
+            return caminho_srt
+        base_sem_ext = os.path.splitext(caminho_audio)[0]
+        alternativo = f"{base_sem_ext}.srt"
+        if os.path.exists(alternativo):
+            return alternativo
+        raise FileNotFoundError("O arquivo .srt não foi gerado pelo Whisperfile após a transcrição.")
+
     def transcrever(
         self,
         caminho_audio: str,
@@ -139,38 +186,7 @@ class MotorWhisperfile(ITranscritor):
 
         inicio = time.time()
         if cancelado_cb is not None:
-            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="ignore") as out_f, \
-                 tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="ignore") as err_f:
-                proc = subprocess.Popen(
-                    comando,
-                    stdout=out_f,
-                    stderr=err_f,
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                )
-                try:
-                    while proc.poll() is None:
-                        if cancelado_cb():
-                            raise RuntimeError("Transcrição via Whisperfile cancelada pelo usuário.")
-
-                        if (time.time() - inicio) > self._timeout_segundos:
-                            raise subprocess.TimeoutExpired(comando, self._timeout_segundos)
-
-                        time.sleep(0.1)
-
-                    retcode = proc.returncode
-                    try:
-                        out_f.seek(0)
-                        stdout = out_f.read()
-                    except Exception:
-                        stdout = ""
-                    try:
-                        err_f.seek(0)
-                        stderr = err_f.read()
-                    except Exception:
-                        stderr = ""
-                except Exception:
-                    self._encerrar_processo(proc)
-                    raise
+            retcode, stdout, stderr = self._executar_cancelavel(comando, inicio, cancelado_cb)
         else:
             resultado_run = subprocess.run(
                 comando,
@@ -191,14 +207,7 @@ class MotorWhisperfile(ITranscritor):
             detalhe = (stderr or stdout or "").strip()
             raise RuntimeError(f"Falha na transcrição via Whisperfile (código {retcode}): {detalhe}")
 
-        caminho_srt = f"{caminho_audio}.srt"
-        if not os.path.exists(caminho_srt):
-            base_sem_ext = os.path.splitext(caminho_audio)[0]
-            alternativo = f"{base_sem_ext}.srt"
-            if os.path.exists(alternativo):
-                caminho_srt = alternativo
-            else:
-                raise FileNotFoundError("O arquivo .srt não foi gerado pelo Whisperfile após a transcrição.")
+        caminho_srt = self._resolver_caminho_srt(caminho_audio)
 
         return ResultadoTranscricao(
             caminho_srt=caminho_srt,

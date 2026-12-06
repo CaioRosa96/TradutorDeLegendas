@@ -1,8 +1,10 @@
 """Servico de verificacao de novas versoes via API publica do GitHub Releases."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
+
 import requests
+
 from .versao import InfoVersao
 
 

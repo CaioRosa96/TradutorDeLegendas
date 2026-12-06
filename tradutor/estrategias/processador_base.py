@@ -1,13 +1,13 @@
+import asyncio
 import os
 import shutil
-import asyncio
 from abc import ABC, abstractmethod
 
 from ..config import GerenciadorConfig
 from ..contratos import ConfiguracaoPipeline
+from ..idiomas import Idiomas
 from ..servico_traducao import ServicoTraducao
 from ..tradutores import FabricaTradutores
-from ..idiomas import Idiomas
 
 
 class ProcessadorArquivoBase(ABC):
@@ -45,23 +45,59 @@ class ProcessadorArquivoBase(ABC):
         self.ultimos_caminhos_saida: dict[str, str | None] = {}
         self.ultimo_idioma_detectado: str | None = None
 
+    def _resolver_motor_traducao(self):
+        """Retorna o motor injetado ou cria o provedor configurado na fábrica."""
+        if self.engine is not None:
+            return self.engine
+        provedor = self.config.provedor_traducao if self.config is not None else "google"
+        modelo = self.config.modelo_traducao if self.config is not None else ""
+        return FabricaTradutores.criar(
+            provedor=provedor,
+            modelo=modelo,
+            max_retries=GerenciadorConfig.MAX_RETENTATIVAS,
+        )
+
+    def _executar_etapa_traducao(
+        self,
+        origem: str,
+        arq_trabalho: str,
+        caminho_legenda_final: str,
+        idioma_real: str,
+        idioma_destino: str,
+        mesmo_idioma: bool,
+    ) -> bool:
+        """Executa a cópia direta ou a tradução assíncrona para a legenda de saída."""
+        if mesmo_idioma and self.deve_copiar_sem_traduzir():
+            shutil.copyfile(arq_trabalho, caminho_legenda_final)
+            return True
+
+        self.log(self.get_translation_message())
+        translator_svc = ServicoTraducao(
+            logger=self.log,
+            progress_callback=self.update_progress,
+            is_cancelled_callback=lambda: not self.is_running(),
+            engine=self._resolver_motor_traducao(),
+            video_filename=os.path.basename(origem),
+            cache=self.cache,
+        )
+        sucesso_trad = asyncio.run(
+            translator_svc.pipeline(arq_trabalho, caminho_legenda_final, idioma_real, idioma_destino)
+        )
+        return bool(sucesso_trad and os.path.isfile(caminho_legenda_final))
+
     def process(self, origem, idioma_origem, idioma_destino, manter_legenda) -> bool:
         """Executa o pipeline padrão para um arquivo."""
-
-        # 0. Normalização do Idioma de Destino
         dest_norm = Idiomas.normalizar_destino(idioma_destino) or Idiomas.para_google(idioma_destino)
         if not dest_norm or dest_norm == "auto":
             self.log(f"[ERRO CRÍTICO] Idioma de destino inválido ou não suportado: '{idioma_destino}'.")
             return False
         idioma_destino = dest_norm
 
-        # 1. Preparação Específica (Extração MKV, Transcrição IA ou Bypass SRT)
         arq_trabalho, idioma_real = self.prepare(origem, idioma_origem)
         if not arq_trabalho:
             return False
         self.ultimo_idioma_detectado = idioma_real
 
-        # 2. Verificações de Idioma
         src_google = Idiomas.para_google(idioma_real)
         if src_google == "auto":
             self.log("[AVISO] Idioma de origem indefinido no contêiner. Usando autodetecção.")
@@ -69,21 +105,11 @@ class ProcessadorArquivoBase(ABC):
             self.log(f"Idioma de origem: {idioma_real} (Google: {src_google})")
 
         mesmo_idioma = src_google == idioma_destino.lower()
-        if mesmo_idioma:
-            if self.should_skip_if_same_language():
-                self.log(f"-> Origem e destino iguais ({src_google}). Arquivo pulado.")
-                self.cleanup_temporary(arq_trabalho)
-                return False
-            elif self.deve_copiar_sem_traduzir():
-                self.log(f"[INFO] Origem e destino iguais ({src_google}). Embutindo legenda transcrita diretamente.")
-            else:
-                self.log(f"[INFO] Origem declarada igual ao destino ({src_google}). Prosseguindo com tradução da legenda avulsa.")
+        if mesmo_idioma and not self._tratar_mesmo_idioma(src_google, arq_trabalho):
+            return False
 
-        # 3. Resolução de Caminhos de Saída
         caminhos_saida = self.get_output_paths(origem, idioma_destino, arq_trabalho)
         self.ultimos_caminhos_saida = dict(caminhos_saida)
-
-        # 4. Verificação de Conflitos (Arquivos Existentes)
         if not self._check_conflicts(caminhos_saida, arq_trabalho):
             return False
 
@@ -92,71 +118,47 @@ class ProcessadorArquivoBase(ABC):
         legenda_gerada_nesta_execucao = False
 
         try:
-            # 5. Tradução (ou cópia direta quando já transcrito no idioma de destino)
-            if mesmo_idioma and self.deve_copiar_sem_traduzir():
-                shutil.copyfile(arq_trabalho, caminho_legenda_final)
-                legenda_gerada_nesta_execucao = True
-            else:
-                self.log(self.get_translation_message())
-                if self.engine is not None:
-                    engine = self.engine
-                else:
-                    provedor = self.config.provedor_traducao if self.config is not None else "google"
-                    modelo = self.config.modelo_traducao if self.config is not None else ""
-                    engine = FabricaTradutores.criar(
-                        provedor=provedor,
-                        modelo=modelo,
-                        max_retries=GerenciadorConfig.MAX_RETENTATIVAS,
-                    )
-                translator_svc = ServicoTraducao(
-                    logger=self.log,
-                    progress_callback=self.update_progress,
-                    is_cancelled_callback=lambda: not self.is_running(),
-                    engine=engine,
-                    video_filename=os.path.basename(origem),
-                    cache=self.cache,
+            legenda_gerada_nesta_execucao = self._executar_etapa_traducao(
+                origem, arq_trabalho, caminho_legenda_final, idioma_real, idioma_destino, mesmo_idioma
+            )
+            if not legenda_gerada_nesta_execucao:
+                self.log("[ERRO CRÍTICO] Tradução falhou ou arquivo final ausente. Abortando multiplexação.")
+                self.cleanup_temporary(arq_trabalho)
+                self._limpar_legenda_intermediaria(
+                    caminho_legenda_final, origem, manter_legenda, legenda_preexistente, legenda_gerada_nesta_execucao
                 )
-                sucesso_trad = asyncio.run(
-                    translator_svc.pipeline(arq_trabalho, caminho_legenda_final, idioma_real, idioma_destino)
-                )
-                legenda_gerada_nesta_execucao = bool(sucesso_trad and os.path.isfile(caminho_legenda_final))
-                if not legenda_gerada_nesta_execucao:
-                    self.log("[ERRO CRÍTICO] Tradução falhou ou arquivo final ausente. Abortando multiplexação.")
-                    self.cleanup_temporary(arq_trabalho)
-                    self._limpar_legenda_intermediaria(
-                        caminho_legenda_final,
-                        origem,
-                        manter_legenda,
-                        legenda_preexistente,
-                        legenda_gerada_nesta_execucao,
-                    )
-                    return False
+                return False
 
             if not self.is_running():
                 self.cleanup_temporary(arq_trabalho)
                 self._limpar_legenda_intermediaria(
-                    caminho_legenda_final,
-                    origem,
-                    manter_legenda,
-                    legenda_preexistente,
-                    legenda_gerada_nesta_execucao,
+                    caminho_legenda_final, origem, manter_legenda, legenda_preexistente, legenda_gerada_nesta_execucao
                 )
                 return False
 
-            # 6. Finalização (Muxing MKV ou Conclusão SRT)
             self.finalize(origem, caminho_legenda_final, caminhos_saida, idioma_destino, arq_trabalho, manter_legenda)
             return True
 
         except Exception as e:
             self.cleanup_temporary(arq_trabalho)
             self._limpar_legenda_intermediaria(
-                caminho_legenda_final,
-                origem,
-                manter_legenda,
-                legenda_preexistente,
-                legenda_gerada_nesta_execucao,
+                caminho_legenda_final, origem, manter_legenda, legenda_preexistente, legenda_gerada_nesta_execucao
             )
             raise e
+
+    def _tratar_mesmo_idioma(self, src_google: str, arq_trabalho: str) -> bool:
+        """Trata arquivos cujo idioma de origem coincide com o destino."""
+        if self.should_skip_if_same_language():
+            self.log(f"-> Origem e destino iguais ({src_google}). Arquivo pulado.")
+            self.cleanup_temporary(arq_trabalho)
+            return False
+        if self.deve_copiar_sem_traduzir():
+            self.log(f"[INFO] Origem e destino iguais ({src_google}). Embutindo legenda transcrita diretamente.")
+        else:
+            self.log(
+                f"[INFO] Origem declarada igual ao destino ({src_google}). Prosseguindo com tradução da legenda avulsa."
+            )
+        return True
 
     @staticmethod
     def _limpar_legenda_intermediaria(

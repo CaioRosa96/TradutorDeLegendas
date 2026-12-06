@@ -1,6 +1,7 @@
 """Aba de configurações de sistema (MKVToolNix, conflitos, formato de vídeo e cache)."""
 
 from tkinter import filedialog, messagebox
+
 import customtkinter as ctk
 
 from ...config import GerenciadorConfig

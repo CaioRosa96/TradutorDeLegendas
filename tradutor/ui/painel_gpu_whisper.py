@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+
 import customtkinter as ctk
 
 from ..config_usuario import PreferenciasUsuario
@@ -185,6 +186,56 @@ class PainelGpuWhisper(ctk.CTkFrame):
         else:
             self.btn_baixar_runtime.pack_forget()
 
+    def _agendar_ui_segura(self, callback):
+        try:
+            if not self._destruido:
+                self.after(0, callback)
+        except Exception:
+            pass
+
+    def _reportar_progresso_runtime(self, baixados: int, total: int):
+        frac = min(max(baixados / total, 0.0), 1.0)
+        pct = int(frac * 100)
+        mb_b = baixados / (1024 * 1024)
+        mb_t = total / (1024 * 1024)
+        msg = I18n.t("lbl_baixando_runtime_gpu").format(pct, mb_b, mb_t)
+
+        def _ui():
+            if not self._destruido and self.winfo_exists():
+                self.barra_runtime.set(frac)
+                self.lbl_gpu_status.configure(text=msg, text_color=CORES["destaque_azul"])
+
+        self._agendar_ui_segura(_ui)
+
+    def _finalizar_runtime_sucesso(self):
+        self._baixando_runtime = False
+        if self._destruido or not self.winfo_exists():
+            return
+        self.barra_runtime.pack_forget()
+        self.cmb_aceleracao.configure(state="normal")
+        self.btn_baixar_runtime.configure(state="normal")
+        self.atualizar_estado_visual()
+        if self._ao_mudar_estado_cb:
+            self._ao_mudar_estado_cb()
+
+    def _finalizar_runtime_falha(self, exc: Exception):
+        chave_err, args_err = WhisperGpuPresenter.resolver_erro_download(exc)
+
+        def _ui():
+            self._baixando_runtime = False
+            if self._destruido or not self.winfo_exists():
+                return
+            self.barra_runtime.pack_forget()
+            self.cmb_aceleracao.configure(state="normal")
+            self.btn_baixar_runtime.configure(state="normal")
+            self.lbl_gpu_status.configure(
+                text=I18n.t(chave_err).format(*args_err),
+                text_color=CORES["destaque_vermelho"],
+                wraplength=365 if self.btn_baixar_runtime.winfo_ismapped() else 520,
+            )
+
+        self._agendar_ui_segura(_ui)
+
     def iniciar_download_runtime(self):
         """Baixa e valida o runtime Vulkan (~15-25 MB) em thread de trabalho."""
         if self._baixando_runtime:
@@ -196,63 +247,16 @@ class PainelGpuWhisper(ctk.CTkFrame):
         self.barra_runtime.set(0)
         self.barra_runtime.pack(fill="x", padx=12, pady=(0, 4))
 
-        def _progresso(baixados: int, total: int):
-            frac = min(max(baixados / total, 0.0), 1.0)
-            pct = int(frac * 100)
-            mb_b = baixados / (1024 * 1024)
-            mb_t = total / (1024 * 1024)
-            msg = I18n.t("lbl_baixando_runtime_gpu").format(pct, mb_b, mb_t)
-
-            def _ui():
-                if not self._destruido and self.winfo_exists():
-                    self.barra_runtime.set(frac)
-                    self.lbl_gpu_status.configure(text=msg, text_color=CORES["destaque_azul"])
-
-            try:
-                if not self._destruido:
-                    self.after(0, _ui)
-            except Exception:
-                pass
-
         def _worker():
             try:
                 RepositorioRuntimeGpu.baixar_runtime_gpu(
                     "vulkan",
-                    progresso_cb=_progresso,
+                    progresso_cb=self._reportar_progresso_runtime,
                     cancelado_cb=lambda: self._cancelado,
                 )
-
-                def _sucesso():
-                    self._baixando_runtime = False
-                    if self._destruido or not self.winfo_exists():
-                        return
-                    self.barra_runtime.pack_forget()
-                    self.cmb_aceleracao.configure(state="normal")
-                    self.btn_baixar_runtime.configure(state="normal")
-                    self.atualizar_estado_visual()
-                    if self._ao_mudar_estado_cb:
-                        self._ao_mudar_estado_cb()
-
-                if not self._destruido:
-                    self.after(0, _sucesso)
+                self._agendar_ui_segura(self._finalizar_runtime_sucesso)
             except Exception as exc:
-                chave_err, args_err = WhisperGpuPresenter.resolver_erro_download(exc)
-
-                def _falha():
-                    self._baixando_runtime = False
-                    if self._destruido or not self.winfo_exists():
-                        return
-                    self.barra_runtime.pack_forget()
-                    self.cmb_aceleracao.configure(state="normal")
-                    self.btn_baixar_runtime.configure(state="normal")
-                    self.lbl_gpu_status.configure(
-                        text=I18n.t(chave_err).format(*args_err),
-                        text_color=CORES["destaque_vermelho"],
-                        wraplength=365 if self.btn_baixar_runtime.winfo_ismapped() else 520,
-                    )
-
-                if not self._destruido:
-                    self.after(0, _falha)
+                self._finalizar_runtime_falha(exc)
 
         threading.Thread(target=_worker, daemon=True).start()
 

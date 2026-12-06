@@ -61,7 +61,7 @@ class FabricaTranscritores:
         detector_gpu: type[DetectorHardwareGPU] = DetectorHardwareGPU,
         repo_runtime: type[RepositorioRuntimeGpu] = RepositorioRuntimeGpu,
         repo_modelos: type[RepositorioModelosWhisper] = RepositorioModelosWhisper,
-        motor_cpu_cls: type[ITranscritor] = MotorWhisperfile,
+        motor_cpu_cls: Callable[..., ITranscritor] = MotorWhisperfile,
     ) -> ITranscritor:
         """Instancia MotorWhisperCpp (+ fallback CPU) quando apto ou MotorWhisperfile em CPU."""
         log = log_cb or (lambda _msg: None)

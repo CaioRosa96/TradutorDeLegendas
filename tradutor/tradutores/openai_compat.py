@@ -54,10 +54,10 @@ class MotorTraducaoOpenAICompat(ITradutor):
     def _get_client(self) -> httpx.Client:
         client = getattr(self._local, "client", None)
         if client is None:
-            kwargs = {"timeout": self._timeout, "follow_redirects": True}
             if self._transport is not None:
-                kwargs["transport"] = self._transport
-            client = httpx.Client(**kwargs)
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True, transport=self._transport)
+            else:
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True)
             self._local.client = client
         return client
 
@@ -71,7 +71,9 @@ class MotorTraducaoOpenAICompat(ITradutor):
             "Output ONLY the translated lines with no markdown, numbering, or commentary."
         )
 
-    def translate(self, text: str, src_lang: str, dest_lang: str) -> str:
+    def _validar_e_montar_requisicao(
+        self, text: str, src_lang: str, dest_lang: str
+    ) -> tuple[str, dict[str, str], dict[str, object]]:
         if not self._modelo:
             raise ValueError("Modelo LLM não configurado (defina TDL_LLM_MODEL ou --model).")
         if not eh_host_local(self._base_url) and not self._api_key:
@@ -88,7 +90,7 @@ class MotorTraducaoOpenAICompat(ITradutor):
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
 
-        body = {
+        body: dict[str, object] = {
             "model": self._modelo,
             "temperature": 0.1,
             "messages": [
@@ -96,43 +98,49 @@ class MotorTraducaoOpenAICompat(ITradutor):
                 {"role": "user", "content": text},
             ],
         }
+        return endpoint, headers, body
+
+    def _requisitar_llm(self, endpoint: str, headers: dict[str, str], body: dict[str, object]) -> str:
+        resp = self._get_client().post(endpoint, headers=headers, json=body)
+        if resp.status_code in (401, 403):
+            raise ExcecaoAutenticacaoProvedor(
+                f"Credencial rejeitada pelo endpoint LLM (HTTP {resp.status_code})."
+            )
+        if resp.status_code == 400:
+            raise RuntimeError("Requisição inválida rejeitada pelo endpoint LLM (HTTP 400).")
+        if resp.status_code == 429 or resp.status_code >= 500:
+            raise RuntimeError(f"HTTP {resp.status_code} no endpoint LLM.")
+        resp.raise_for_status()
+
+        escolhas = resp.json().get("choices", [])
+        conteudo = escolhas[0].get("message", {}).get("content", "") if escolhas else ""
+        if not conteudo:
+            raise RuntimeError("Resposta vazia retornada pelo endpoint LLM.")
+        return str(conteudo).rstrip("\n")
+
+    def translate(self, text: str, src_lang: str, dest_lang: str) -> str:
+        endpoint, headers, body = self._validar_e_montar_requisicao(text, src_lang, dest_lang)
 
         sonda_adquirida = self._disjuntor.verificar()
         concluido = False
         try:
             for tentativa in range(self._max_retries):
                 try:
-                    resp = self._get_client().post(endpoint, headers=headers, json=body)
-                    if resp.status_code in (401, 403):
-                        concluido = True
-                        raise ExcecaoAutenticacaoProvedor(
-                            f"Credencial rejeitada pelo endpoint LLM (HTTP {resp.status_code})."
-                        )
-                    if resp.status_code == 400:
-                        concluido = True
-                        raise RuntimeError("Requisição inválida rejeitada pelo endpoint LLM (HTTP 400).")
-                    if resp.status_code == 429 or resp.status_code >= 500:
-                        raise RuntimeError(f"HTTP {resp.status_code} no endpoint LLM.")
-                    resp.raise_for_status()
-
-                    escolhas = resp.json().get("choices", [])
-                    conteudo = escolhas[0].get("message", {}).get("content", "") if escolhas else ""
-                    if not conteudo:
-                        raise RuntimeError("Resposta vazia retornada pelo endpoint LLM.")
-
+                    texto_traduzido = self._requisitar_llm(endpoint, headers, body)
                     self._disjuntor.registrar_sucesso()
                     concluido = True
-                    return str(conteudo).rstrip("\n")
+                    return texto_traduzido
                 except (ExcecaoAutenticacaoProvedor, ValueError):
                     raise
                 except Exception as e:
-                    if concluido:
+                    if "HTTP 400" in str(e):
+                        concluido = True
                         raise
                     msg = sanitizar_erro_http(str(e), segredos=[self._api_key])
                     if tentativa == self._max_retries - 1:
                         self._disjuntor.registrar_falha()
                         concluido = True
-                        raise RuntimeError(f"Falha no endpoint LLM após {self._max_retries} tentativas: {msg}")
+                        raise RuntimeError(f"Falha no endpoint LLM após {self._max_retries} tentativas: {msg}") from e
                     app_logger.warning(f"Endpoint LLM falhou. Retentando... Erro: {msg}")
                     time.sleep(DisjuntorRede.calcular_atraso_backoff(tentativa))
         finally:

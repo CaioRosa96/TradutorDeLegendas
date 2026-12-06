@@ -52,10 +52,10 @@ class MotorTraducaoGemini(ITradutor):
     def _get_client(self) -> httpx.Client:
         client = getattr(self._local, "client", None)
         if client is None:
-            kwargs = {"timeout": self._timeout, "follow_redirects": True}
             if self._transport is not None:
-                kwargs["transport"] = self._transport
-            client = httpx.Client(**kwargs)
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True, transport=self._transport)
+            else:
+                client = httpx.Client(timeout=self._timeout, follow_redirects=True)
             self._local.client = client
         return client
 
@@ -136,7 +136,7 @@ class MotorTraducaoGemini(ITradutor):
                     if tentativa == self._max_retries - 1:
                         self._disjuntor.registrar_falha()
                         concluido = True
-                        raise RuntimeError(f"Falha no Gemini após {self._max_retries} tentativas: {msg}")
+                        raise RuntimeError(f"Falha no Gemini após {self._max_retries} tentativas: {msg}") from e
                     app_logger.warning(f"Gemini falhou. Retentando... Erro: {msg}")
                     time.sleep(DisjuntorRede.calcular_atraso_backoff(tentativa))
         finally:

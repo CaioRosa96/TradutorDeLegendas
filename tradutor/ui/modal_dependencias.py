@@ -3,6 +3,7 @@
 import threading
 import webbrowser
 from tkinter import filedialog
+
 import customtkinter as ctk
 
 from ..i18n import I18n

@@ -1,6 +1,8 @@
 from tkinter import filedialog, messagebox
+from typing import TYPE_CHECKING
 
 import customtkinter as ctk
+
 from .estrategias.fabrica import FabricaProcessadores
 from .i18n import I18n
 from .idiomas import Idiomas
@@ -9,18 +11,19 @@ from .ui.sincronizador_thread import SincronizadorModalThread
 from .versao import InfoVersao
 
 try:
-    import winsound
-except ImportError:
-    winsound = None
-
-try:
-    from tkinterdnd2 import TkinterDnD, DND_FILES
+    from tkinterdnd2 import DND_FILES, TkinterDnD
     HAS_DND = True
 except ImportError:
     HAS_DND = False
 
+if TYPE_CHECKING:
+    class _BaseDnD:
+        pass
+else:
+    _BaseDnD = TkinterDnD.DnDWrapper if HAS_DND else object
 
-class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
+
+class InterfaceGrafica(ctk.CTk, _BaseDnD):
     """View layer: Interface gráfica pura.
 
     Responsável exclusivamente por renderizar widgets, capturar
@@ -102,8 +105,8 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
 
         opcoes_destino = Idiomas.opcoes_destino_exibicao()
         self.combo_lang_dest = ctk.CTkOptionMenu(
-            self.frame_options, 
-            values=opcoes_destino, 
+            self.frame_options,
+            values=opcoes_destino,
             width=160
         )
         self.combo_lang_dest.set("Português (pt)")
@@ -157,7 +160,7 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
             ]
         )
         if files:
-            self.files = files
+            self.files = list(files)
             self.lbl_files.configure(
                 text=f"{len(self.files)} arquivo(s) selecionado(s)", text_color="white"
             )
@@ -169,11 +172,11 @@ class InterfaceGrafica(ctk.CTk, TkinterDnD.DnDWrapper if HAS_DND else object):
         """Callback executado quando o usuário arrasta e solta arquivos."""
         if not HAS_DND:
             return
-            
+
         arquivos = self.tk.splitlist(event.data)
         extensoes_validas = FabricaProcessadores.EXTENSOES_VIDEO + FabricaProcessadores.EXTENSOES_LEGENDA
         arquivos_validos = [f for f in arquivos if f.lower().endswith(extensoes_validas)]
-        
+
         if arquivos_validos:
             self.files = arquivos_validos
             self.lbl_files.configure(

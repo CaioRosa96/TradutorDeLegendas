@@ -1,6 +1,6 @@
 import os
-import time
 import threading
+import time
 
 from .cache import CacheTraducoes
 from .config import GerenciadorConfig
