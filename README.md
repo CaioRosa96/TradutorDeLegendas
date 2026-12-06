@@ -8,13 +8,14 @@ O **Tradutor de Legendas** é uma ferramenta de automação para extração, tra
 
 ---
 
-## Uso Rápido (Executável Portátil para Windows)
+## Uso Rápido (Instalador e Versão Portátil para Windows)
 
-Se você deseja apenas utilizar o aplicativo sem instalar Python ou configurar ambiente de desenvolvimento:
+Se você deseja utilizar o aplicativo sem instalar Python ou configurar ambiente de desenvolvimento:
 
-1. Acesse a página de [**Releases**](https://github.com/CaioRosa96/TradutorDeLegendas/releases/latest) e baixe o arquivo **`TradutorLegendas.exe`** (ou `TradutorLegendas_Classico.exe` para a interface clássica).
-2. Execute o arquivo baixado diretamente em qualquer pasta com permissão de escrita.
-3. Arraste seus vídeos (`.mkv`, `.mp4`, `.webm`, `.avi`, `.wmv`) ou legendas (`.srt`, `.ass`, `.txt`) para a janela, escolha o idioma de destino e clique em **Iniciar Tradução**.
+1. Acesse a página de [**Releases**](https://github.com/CaioRosa96/TradutorDeLegendas/releases/latest) e escolha uma das opções:
+   - **Instalador Windows (Recomendado):** baixe e execute **`TradutorLegendas-v*-Setup.exe`** (instala por usuário em `%LocalAppData%\Programs\TradutorLegendas`, sem exigir privilégios de administrador, preservando `.env`, `preferencias.json`, `cache_traducoes.db*`, `glossarios/` e `bin/` em atualizações).
+   - **Versão Portátil (`--onedir`):** baixe e extraia **`TradutorLegendas-v*-win64.zip`** (ou `TradutorLegendas_Classico-v*-win64.zip`) em uma pasta com permissão de escrita e execute `TradutorLegendas.exe`.
+2. Arraste seus vídeos (`.mkv`, `.mp4`, `.webm`, `.avi`, `.wmv`) ou legendas (`.srt`, `.ass`, `.txt`) para a janela, escolha o idioma de destino e clique em **Iniciar Tradução**.
 
 > [!WARNING]
 > **Aviso do Windows SmartScreen ("O Windows protegeu o computador"):**
@@ -54,7 +55,7 @@ O projeto é estruturado segundo os princípios de separação de responsabilida
 - **Serviço de Tradução (`tradutor/servico_traducao.py` e `tradutor/tradutores/`):** Motor assíncrono que abstrai provedores plugáveis através da interface `ITradutor` (`MotorTraducaoGoogle` sobre `httpx` moderno como padrão gratuito, além de adaptadores opcionais para DeepL, Gemini e endpoints compatíveis com OpenAI via variáveis de ambiente/`.env`).
 - **Transcritores (`tradutor/transcritores/`):** Módulo opt-in desacoplado sob o contrato `ITranscritor` com implementação `MotorWhisperfile` e diagnóstico acústico/hardware em `RecomendadorModeloWhisper`.
 - **Manipulação de Mídia (`tradutor/manipulador_midia.py`):** Porta `ManipuladorMidiaPort` desacoplada com adaptadores para `mkvmerge`, `mkvextract` e `ffmpeg`.
-- **Interface de Linha de Comando Headless (`tradutor/cli.py`):** Execução sem GUI via `--headless` com saídas em JSON (`--json` / `--json-output`), controle de transcrição (`--force-whisper`, `--enable-whisper`) e códigos de saída padronizados.
+- **Interface de Linha de Comando Headless (`tradutor/cli.py` e `tradutor/diagnostico_sistema.py`):** Execução sem GUI via `--headless` e autodiagnóstico de ambiente via `--check` (validando MKVToolNix, FFmpeg, GPU/VRAM, permissões e schema SQLite sem exigir `--input`), com saídas em JSON (`--json` / `--json-output`), controle de transcrição (`--force-whisper`, `--enable-whisper`) e códigos de saída padronizados.
 - **Tradução de Textos Extensos (`tradutor/servico_textos_extensos.py`):** Particionamento hierárquico com orçamento dinâmico de caracteres e recomposição determinística.
 
 ---
@@ -93,7 +94,7 @@ python TradutorLegendas26.py
 
 ## Suíte de Testes e Qualidade
 
-O repositório possui cobertura de **381 testes unitários automatizados** com pytest, além de integração contínua (CI) em matriz Python 3.11–3.13 e publicação automatizada de Releases via GitHub Actions.
+O repositório possui cobertura de **441 testes unitários automatizados** com pytest, além de integração contínua (CI) em matriz Python 3.11–3.13 e publicação automatizada de Releases (`--onedir` + Inno Setup 6 + `SHA256SUMS.txt` multi-artefato) via GitHub Actions.
 
 ### Testes Unitários
 Os testes rodam de forma 100% offline, utilizando diretórios temporários e injeção de mocks:
@@ -120,6 +121,8 @@ Você também pode rodar os testes diretamente pelo script auxiliar **`testar.ba
 - `test_versao.py` e `test_ponto_entrada.py`: Contrato SSOT de versão (`InfoVersao`) e ordem de inicialização dos pontos de entrada.
 - `test_refatoracao_v210.py`: Helpers decompostos de `ServicoTraducao`, funções puras de `cli.py`, submódulos de `tradutor/midia/` e alvo `--alvo cli` em `packaging/build.py`.
 - `test_provedores_traducao.py`: `DisjuntorRede`, leitura/sanitização de `.env`, adaptadores offline (`Google`, `DeepL`, `Gemini`, `OpenAI-compat`) via `httpx.MockTransport`, `FabricaTradutores`, isolamento de cache por provedor e flags `--provider`/`--model` na CLI.
+- `test_presenters_ui.py` e `test_arquitetura_ast.py`: Presenters Zero-GUI (`DependenciasPresenter`, `TemaPresenter`, `GrimorioPresenter`, `WhisperGpuPresenter`) e Fitness Functions AST proibindo `subprocess` na UI e toolkits gráficos no núcleo/presenters.
+- `test_packaging_inno.py` e `test_atualizador_onedir.py`: Empacotamento `--onedir` com `LICENSES/`, Inno Setup 6 (`PrivilegesRequired=lowest`), `SHA256SUMS.txt` multi-artefato e auto-update `SHA-256` com backup `.bak`, rollback automático e preservação de dados do usuário.
 - `test_boost_regressoes.py`: Suíte consolidada de regressões de concorrência, contratos imutáveis, cancelamento, CLI headless e integridade do pipeline.
 
 ### Teste E2E (End-to-End)

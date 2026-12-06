@@ -12,7 +12,7 @@ class InfoVersao:
     Logger, Verificador de Atualizações e sistema de internacionalização (i18n).
     """
 
-    NUMERO: Final[str] = "2.13.0"
+    NUMERO: Final[str] = "2.14.0"
     NOME_EDICAO: Final[str] = "Lossless Modern UI"
 
     @classmethod

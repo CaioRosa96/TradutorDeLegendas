@@ -4,6 +4,24 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.14.0] - 2026-12-06
+
+### Adicionado
+- Presenters puros Zero-GUI (`tradutor/ui/dependencias_presenter.py`, `tradutor/ui/tema_presenter.py` e `tradutor/ui/grimorio_presenter.py`) desacoplando máquina de estados, ordenação/validação de temas e indexação/filtragem de glossários de `tkinter`/`customtkinter`, cobertos em `tests/unit/test_presenters_ui.py` e protegidos por Fitness Functions AST em `tests/unit/test_arquitetura_ast.py`.
+- Versionamento formal de esquema SQLite (`SCHEMA_VERSION = 1` via `PRAGMA user_version`) em `tradutor/cache.py` com migração automática in-place de bancos legados (`user_version = 0`) e suporte à variável `TRADUTOR_CACHE_DB`.
+- Diagnóstico estruturado `--check` em `tradutor/cli.py` e `tradutor/diagnostico_sistema.py` (também roteado diretamente por `TradutorLegendas26.py --check` sem importar toolkits gráficos), validando MKVToolNix, FFmpeg, GPU/VRAM, permissões reais de escrita e integridade do cache SQLite WAL sem exigir `--input`.
+- Infraestrutura de distribuição `--onedir` e instalador Windows em `packaging/inno_installer.py`, `packaging/tradutor_setup.iss` (`PrivilegesRequired=lowest` em `%LocalAppData%\Programs\TradutorLegendas`), `packaging/release_notes.py` e pasta `LICENSES/`.
+- Auto-update seguro para distribuições `--onedir` em `tradutor/aplicador_atualizacao.py` e `tradutor/atualizador.py`, com validação estrita de URLs HTTPS do GitHub, verificação `SHA-256` em tempo constante via `SHA256SUMS.txt` ou `asset.digest`, bloqueio contra *ZipSlip*, substituição transacional com backup `.bak`, rollback automático em falhas e preservação integral de `.env`, `preferencias.json`, `cache_traducoes.db*`, `glossario.txt`, `glossarios/` e `bin/`.
+- Suítes unitárias offline `tests/unit/test_packaging_inno.py` e `tests/unit/test_atualizador_onedir.py`.
+
+### Modificado
+- Refatorados `tradutor/ui/modal_dependencias.py`, `tradutor/ui/modal_tema.py` e `tradutor/ui/modal_grimorio.py` para delegar estado, validação e formatação aos novos presenters puros.
+- Evoluídos `packaging/build.py` e `.github/workflows/release.yml` para compilar e publicar pacotes portáteis `--onedir` (`TradutorLegendas-v*-win64.zip` e `TradutorLegendas_Classico-v*-win64.zip` com `LICENSES/` e `bin/LEIA-ME.txt`), instalador Inno Setup 6 (`TradutorLegendas-v*-Setup.exe`), runtime GPU Vulkan (`whisper-vulkan-win-x64.zip`) e manifesto `SHA256SUMS.txt` multi-artefato verificado em CI.
+- Atualizado `.github/workflows/tests.yml` para incluir os novos presenters puros no gate de cobertura do núcleo não-GUI.
+- Atualizada a versão centralizada em `InfoVersao.NUMERO` para `"2.14.0"`.
+
+---
+
 ## [2.13.0] - 2026-12-06
 
 ### Adicionado

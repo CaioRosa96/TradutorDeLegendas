@@ -10,12 +10,12 @@ from tradutor.versao import InfoVersao
 
 def test_contrato_info_versao_valores_e_formatadores():
     """Valida os valores base e os métodos auxiliares de formatação de InfoVersao."""
-    assert InfoVersao.NUMERO == "2.13.0"
+    assert InfoVersao.NUMERO == "2.14.0"
     assert InfoVersao.NOME_EDICAO == "Lossless Modern UI"
-    assert InfoVersao.tag() == "v2.13.0"
-    assert InfoVersao.completa() == "v2.13.0 (Lossless Modern UI)"
-    assert InfoVersao.titulo_janela("Tradutor") == "Tradutor — v2.13.0"
-    assert InfoVersao.formatar_rotulo_sobre("Versão {0}") == "Versão 2.13.0 (Lossless Modern UI)"
+    assert InfoVersao.tag() == "v2.14.0"
+    assert InfoVersao.completa() == "v2.14.0 (Lossless Modern UI)"
+    assert InfoVersao.titulo_janela("Tradutor") == "Tradutor — v2.14.0"
+    assert InfoVersao.formatar_rotulo_sobre("Versão {0}") == "Versão 2.14.0 (Lossless Modern UI)"
 
 
 def test_sincronizacao_consumidores_de_versao():
