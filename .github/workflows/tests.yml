@@ -10,13 +10,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
     strategy:
       fail-fast: false
       matrix:
         python-version: ['3.11', '3.12', '3.13']
+
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: "."
 
     steps:
     - uses: actions/checkout@v4
@@ -26,16 +36,70 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
         cache: 'pip'
+        cache-dependency-path: |
+          requirements.txt
+          requirements-dev.txt
 
     - name: Instalar dependências
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
+        pip install -r requirements.txt -r requirements-dev.txt
 
-    - name: Rodar Testes Unitários (Pytest)
+    - name: Lint estático (ruff)
+      run: ruff check tradutor tests packaging
+
+    - name: Verificação de tipos (mypy)
+      run: mypy tradutor
+
+    - name: Rodar Testes Unitários com Cobertura de Branches (Pytest)
+      run: pytest tests/unit -v --cov=tradutor --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
+
+    - name: Gate de cobertura do núcleo não-GUI (>= 80% linhas, >= 65% branches)
       run: |
-        pytest tests/unit/ -v
+        @'
+        import json, pathlib
+
+        raiz = pathlib.Path.cwd().resolve()
+        dados = json.loads(pathlib.Path("coverage.json").read_text(encoding="utf-8"))
+        puros_ui = {
+            "tradutor/ui/gerenciador_fila.py",
+            "tradutor/ui/whisper_gpu_presenter.py",
+            "tradutor/ui/sincronizador_thread.py",
+        }
+        linhas_cov = linhas_tot = branches_cov = branches_tot = 0
+        for arq, info in dados.get("files", {}).items():
+            p = pathlib.Path(arq)
+            if p.is_absolute():
+                try:
+                    rel = p.resolve().relative_to(raiz).as_posix()
+                except ValueError:
+                    continue
+            else:
+                rel = arq.replace("\\", "/").lstrip("./")
+            rel_low = rel.lower()
+            eh_gui = (
+                rel_low in {"tradutor/interface.py", "tradutor/interface_classica.py"}
+                or (rel_low.startswith("tradutor/ui/") and rel_low not in puros_ui)
+            )
+            if not rel_low.startswith("tradutor/") or eh_gui:
+                continue
+            resumo = info.get("summary", {})
+            linhas_cov += int(resumo.get("covered_lines", 0))
+            linhas_tot += int(resumo.get("num_statements", 0))
+            branches_cov += int(resumo.get("covered_branches", 0))
+            branches_tot += int(resumo.get("num_branches", 0))
+
+        assert linhas_tot > 0, "Nenhum arquivo do núcleo não-GUI encontrado em coverage.json."
+        assert branches_tot > 0, "Nenhum branch medido em coverage.json (verifique --cov-branch)."
+        pct_linhas = 100.0 * linhas_cov / linhas_tot
+        pct_branches = 100.0 * branches_cov / branches_tot
+        print(
+            f"Núcleo não-GUI: {pct_linhas:.2f}% linhas ({linhas_cov}/{linhas_tot}) | "
+            f"{pct_branches:.2f}% branches ({branches_cov}/{branches_tot})"
+        )
+        assert pct_linhas >= 80.0, f"Cobertura de linhas do núcleo não-GUI abaixo de 80%: {pct_linhas:.2f}%"
+        assert pct_branches >= 65.0, f"Cobertura de branches do núcleo não-GUI abaixo de 65%: {pct_branches:.2f}%"
+        '@ | python -
 
     - name: Rodar Teste E2E (SRT em Lote Offline)
-      run: |
-        python tests/e2e/test_srt_lote.py
+      run: python tests/e2e/test_srt_lote.py
