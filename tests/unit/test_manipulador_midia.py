@@ -4,7 +4,6 @@ from __future__ import annotations
 import dataclasses
 import os
 import subprocess
-from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -19,7 +18,6 @@ from tradutor.manipulador_midia import (
     TrilhaMidia,
 )
 from tradutor.manipulador_mkv import ManipuladorMkv
-from tradutor.transcritores import MotorWhisperfile, ResultadoTranscricao
 
 
 class ObjetoIncompletoSemEmbutir:
@@ -185,7 +183,7 @@ class TestAdaptadorMkvToolNixFFmpeg:
             '{"id": 2, "type": "subtitles", "codec": "SubStationAlpha", "properties": {"language": "por", "codec_id": "S_TEXT/ASS"}}'
             ']}'
         )
-        mock_run = mocker.patch(
+        mocker.patch(
             "subprocess.run",
             return_value=subprocess.CompletedProcess(args=["mkvmerge"], returncode=0, stdout=saida_json),
         )
@@ -214,7 +212,7 @@ class TestAdaptadorMkvToolNixFFmpeg:
         assert resultado == destino
 
     def test_extrair_legenda_em_diretorio_constroi_nome_arquivo(self, mocker, tmp_path):
-        mock_extrair = mocker.patch.object(
+        mocker.patch.object(
             ManipuladorMkv,
             "extrair_trilha",
             side_effect=lambda arq, id_t, dest: dest,
@@ -231,7 +229,7 @@ class TestAdaptadorMkvToolNixFFmpeg:
         with open(audio_gerado, "w", encoding="utf-8") as f:
             f.write("audio")
 
-        mock_extrair = mocker.patch.object(
+        mocker.patch.object(
             ManipuladorMkv,
             "extrair_audio",
             return_value=(audio_gerado, "jpn"),
@@ -426,6 +424,7 @@ class TestIntegracaoProcessadorMkvComManipuladorMidia:
     def test_integracao_orquestrador_mkv_completo_com_fake_midia(self, tmp_path, mocker):
         """Integração E2E offline: OrquestradorTraducoes -> ProcessadorMkv -> ServicoTraducao -> embutir_legenda."""
         import threading
+
         from tradutor.cache import CacheTraducoes
         from tradutor.contratos import ConfiguracaoPipeline
         from tradutor.orquestrador import OrquestradorTraducoes

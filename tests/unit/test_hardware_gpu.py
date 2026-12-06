@@ -5,8 +5,6 @@ import builtins
 import types
 from types import SimpleNamespace
 
-import pytest
-
 from tradutor.transcritores.hardware_gpu import DetectorHardwareGPU, InfoGPU
 from tradutor.transcritores.recomendador import PerfilHardwareMidia, RecomendadorModeloWhisper
 

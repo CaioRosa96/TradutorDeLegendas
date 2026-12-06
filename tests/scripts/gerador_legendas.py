@@ -94,26 +94,26 @@ def format_timestamp(seconds):
 
 def generate_srt(idioma, sentences, output_dir):
     filepath = os.path.join(output_dir, f"complex_{idioma}.srt")
-    
+
     # 30 minutos = 1800 segundos.
     # Vamos gerar falas de 3 segundos com 1 segundo de intervalo.
     # Cada ciclo (fala + intervalo) = 4 segundos.
     # 1800 / 4 = 450 linhas.
-    
+
     with open(filepath, 'w', encoding='utf-8') as f:
         for i in range(450):
             start_sec = i * 4.0
             end_sec = start_sec + 3.0
-            
+
             start_ts = format_timestamp(start_sec)
             end_ts = format_timestamp(end_sec)
-            
+
             sentence = sentences[i % len(sentences)]
-            
+
             f.write(f"{i + 1}\n")
             f.write(f"{start_ts} --> {end_ts}\n")
             f.write(f"{sentence} (Linha {i+1})\n\n")
-            
+
     print(f"Gerado: {filepath} (450 falas, ~30 minutos)")
 
 if __name__ == "__main__":

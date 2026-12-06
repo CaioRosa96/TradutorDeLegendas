@@ -1,11 +1,10 @@
 """Testes unitarios para a interface de linha de comando (CLI Headless) do TradutorLegendas26."""
 from __future__ import annotations
 
+import json
 import os
 import sys
-import json
 from unittest.mock import MagicMock, patch
-import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 

@@ -1,17 +1,17 @@
 import os
 import re
 import sys
+
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 
-from tradutor.ui import tema as modulo_tema
 from tradutor.ui.tema import (
-    TEMAS,
     CORES,
+    TEMAS,
     definir_tema,
-    obter_tema_ativo,
     inicializar_tema,
+    obter_tema_ativo,
 )
 
 TEMAS_ESPERADOS = ("escuro", "claro", "alto_contraste", "ms_dos")

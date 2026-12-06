@@ -80,13 +80,13 @@ def rodar_teste_mkv(caminho_mkv, idioma_origem_menu="auto", idioma_destino="pt")
             print("-> Verifique acima se o LOG detectou o idioma correto da faixa e se não usou o idioma do menu!")
             sucesso = True
         else:
-            print(f"[FAIL] Arquivo final NÃO foi encontrado onde era esperado:")
+            print("[FAIL] Arquivo final NÃO foi encontrado onde era esperado:")
             print(f"       Esperado: {saida_esperada}")
 
             # Verifica se o bug antigo voltou
             saida_antiga = f"{nome_base}_PTBR.mkv"
             if os.path.exists(saida_antiga):
-                print(f"[AVISO] O arquivo foi gerado com o sufixo ANTIGO (_PTBR.mkv)!")
+                print("[AVISO] O arquivo foi gerado com o sufixo ANTIGO (_PTBR.mkv)!")
     finally:
         # --- Limpeza Final ---
         print("\n[INFO] Limpando arquivos gerados pelo teste...")

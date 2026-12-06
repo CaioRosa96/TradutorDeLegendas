@@ -1,6 +1,4 @@
 """Testes unitários para o contrato BuscadorEntidadesPort e seus adaptadores."""
-import os
-import pytest
 from unittest.mock import MagicMock
 
 from tradutor.config import GerenciadorConfig
@@ -10,7 +8,6 @@ from tradutor.glossario_port import (
     AdaptadorMemoriaGlossario,
     BuscadorEntidadesPort,
 )
-
 
 # ============================================================================
 # 1. Validação de Contrato (Protocol)

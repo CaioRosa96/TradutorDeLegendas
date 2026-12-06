@@ -1,7 +1,8 @@
 """Testes unitários para TradutorTextosExtensos e ParticionadorTexto."""
 
-import pytest
 from unittest.mock import MagicMock, call
+
+import pytest
 
 from tradutor.contratos import CacheTraducaoPort
 from tradutor.particionador_texto import ParticionadorTexto
@@ -255,7 +256,7 @@ async def test_falha_de_cache_nao_aborta_traducao():
 @pytest.mark.asyncio
 async def test_fallback_resiliente_ao_falhar_bloco():
     mock_motor = MagicMock(spec=ITradutor)
-    
+
     def side_effect_translate(txt, src, dest):
         if "\n" in txt:
             raise RuntimeError("Erro ao traduzir bloco grande com quebras")

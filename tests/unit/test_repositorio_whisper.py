@@ -2,13 +2,14 @@
 
 import os
 from unittest.mock import MagicMock
+
 import pytest
 
-from tradutor.transcritores.repositorio_modelos import RepositorioModelosWhisper
 from tradutor.transcritores.recomendador import (
     PerfilHardwareMidia,
     RecomendadorModeloWhisper,
 )
+from tradutor.transcritores.repositorio_modelos import RepositorioModelosWhisper
 
 
 def test_catalogo_modelos_whisper_estrutura():

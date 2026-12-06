@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 import sys
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -22,8 +20,7 @@ from tradutor.config_usuario import PreferenciasUsuario
 from tradutor.estrategias.processador_base import ProcessadorArquivoBase
 from tradutor.estrategias.processador_mkv import ProcessadorMkv
 from tradutor.estrategias.processador_srt import ProcessadorSrt
-from tradutor.glossario_port import AdaptadorAniListGraphQL
-from tradutor.logger import _LazyLogger, setup_logger
+from tradutor.logger import _LazyLogger
 from tradutor.orquestrador import OrquestradorTraducoes
 from tradutor.servico_traducao import ServicoTraducao
 from tradutor.tradutores.base import ExcecaoDisjuntorAberto
@@ -268,7 +265,7 @@ def test_regressao_cancelamento_preserva_legenda_preexistente(tmp_path, mocker):
     assert not os.path.exists(temp_orig)
     # A legenda preexistente do usuário NÃO deve ser apagada!
     assert os.path.exists(final_sub)
-    with open(final_sub, "r", encoding="utf-8") as f:
+    with open(final_sub, encoding="utf-8") as f:
         assert f.read() == "Legenda preexistente do usuario intocada"
 
 
@@ -479,7 +476,7 @@ def test_regressao_preferencias_usuario_thread_safe_e_escrita_atomica(tmp_path):
     # O arquivo final deve ser um JSON válido sem arquivo .tmp residual
     assert os.path.isfile(arquivo_prefs)
     assert not os.path.exists(f"{arquivo_prefs}.tmp")
-    with open(arquivo_prefs, "r", encoding="utf-8") as f:
+    with open(arquivo_prefs, encoding="utf-8") as f:
         dados = json.load(f)
     assert len(dados) >= 100
 
@@ -498,7 +495,7 @@ def test_regressao_dry_anilist_e_adaptador_graphql(tmp_path):
         nomes=["Ichigo", "Rukia"],
     )
     assert os.path.isfile(caminho)
-    with open(caminho, "r", encoding="utf-8") as f:
+    with open(caminho, encoding="utf-8") as f:
         conteudo = f.read()
     assert "Ichigo" in conteudo
     assert "Rukia" in conteudo
@@ -512,7 +509,7 @@ def test_regressao_logger_lazy_sem_efeito_colateral_ao_importar(tmp_path, monkey
     monkeypatch.setenv("TRADUTOR_LOG_DIR", pasta_isolada)
 
     # Instanciação lazy não cria pasta em disco
-    logger_lazy = _LazyLogger("Tradutor")
+    _LazyLogger("Tradutor")
     assert not os.path.exists(pasta_isolada)
 
     # Chamada explícita para seleção de diretório cria a pasta
@@ -713,6 +710,7 @@ async def test_regressao_servico_textos_extensos_fallback_e_cancelamento_cache(t
 def test_regressao_modal_whisper_filtros_e_rotulacao():
     """Valida rotulação com Idiomas.rotular_origem e filtro *.wmv / ausência de *.mov."""
     import inspect
+
     from tradutor.i18n import I18n
     from tradutor.transcritores import DiagnosticoAudioWhisper
     from tradutor.ui import modal_whisper
@@ -755,9 +753,9 @@ def test_regressao_pontos_de_entrada_inicializacao(mocker):
 
     for modulo in (main_moderno, main_classico):
         ordem = []
-        mocker.patch.object(modulo, "setup_logger", side_effect=lambda: ordem.append("logger"))
-        mocker.patch.object(modulo, "inicializar_tema", side_effect=lambda: ordem.append("tema"))
-        mocker.patch.object(modulo.I18n, "inicializar", side_effect=lambda: ordem.append("i18n"))
+        mocker.patch.object(modulo, "setup_logger", side_effect=lambda o=ordem: o.append("logger"))
+        mocker.patch.object(modulo, "inicializar_tema", side_effect=lambda o=ordem: o.append("tema"))
+        mocker.patch.object(modulo.I18n, "inicializar", side_effect=lambda o=ordem: o.append("i18n"))
         mocker.patch.object(modulo, "OrquestradorTraducoes")
         mocker.patch.object(modulo, "ControladorApp")
         mock_view = mocker.MagicMock()
@@ -773,6 +771,7 @@ def test_regressao_pontos_de_entrada_inicializacao(mocker):
 
 def test_etapa1_orcamento_caracteres_divide_lote_grande(tmp_path):
     import pysubs2
+
     from tradutor.servico_traducao import ServicoTraducao
 
     subs = pysubs2.SSAFile()
@@ -810,7 +809,9 @@ def test_etapa1_particionador_preserva_interrogacao_no_bloco():
 
 def test_etapa2_disjuntor_half_open_permite_apenas_uma_sonda_concorrente():
     import time
+
     import pytest
+
     from tradutor.tradutores.base import ExcecaoDisjuntorAberto
     from tradutor.tradutores.google import MotorTraducaoGoogle
 
@@ -1068,6 +1069,7 @@ def test_v293_glossario_compila_regex_unica_preservando_golden_sha256(tmp_path):
     """GerenciadorGlossario deve compilar uma única regex combinada em cache e preservar o SHA-256 Golden Master."""
     import hashlib
     import re
+
     from tradutor.glossario import GerenciadorGlossario
 
     arq_gloss = tmp_path / "glossario_vazio.txt"
@@ -1094,7 +1096,7 @@ def test_v293_glossario_compila_regex_unica_preservando_golden_sha256(tmp_path):
     gg.glossario_map.pop("Naruto")
     texto_mascarado, _ = gg.apply_shield("The Force is strong with Goku in Hogwarts.")
     assert texto_mascarado == " TKGLOSS0T  is strong with  TKGLOSS2T  in  TKGLOSS1T ."
-    assert hashlib.sha256(f"en_pt_{texto_mascarado}".encode("utf-8")).hexdigest() == (
+    assert hashlib.sha256(f"en_pt_{texto_mascarado}".encode()).hexdigest() == (
         "8cfd5a02f8169d7d28fff5c6dc8d4b1694f2be14350a015a2c599ee6607cd51b"
     )
 
@@ -1105,7 +1107,7 @@ def test_v293_glossario_compila_regex_unica_preservando_golden_sha256(tmp_path):
 def test_v294_e2e_mkv_sem_deadlock_e_com_cache_isolado(tmp_path, mocker):
     """test_mkv.py não pode setar _is_running=True antes de start() e deve isolar o cache SQLite."""
     import importlib.util
-    from tradutor.cache import CacheTraducoes
+
     from tradutor.estrategias.fabrica import FabricaProcessadores
     from tradutor.manipulador_midia import FakeManipuladorMidia, TrilhaMidia
 
@@ -1158,6 +1160,7 @@ def test_v294_iniciar_bat_so_grava_req_cache_apos_pip_ok():
 def test_v294_interface_classica_sem_efeito_colateral_no_import_e_multi_conteiner(mocker):
     """interface_classica.py não deve executar set_appearance_mode no import e deve usar InfoVersao/multi-contêiner."""
     import ast
+
     from tradutor.interface_classica import InterfaceGrafica as InterfaceClassica
 
     caminho_cls = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../tradutor/interface_classica.py"))

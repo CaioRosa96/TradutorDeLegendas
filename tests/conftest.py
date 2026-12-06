@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+
 import pytest
 
 # Garante que a raiz do projeto esteja no sys.path

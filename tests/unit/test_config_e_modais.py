@@ -1,15 +1,17 @@
 """Testes unitários para Preferências de Usuário, i18n, Temas e lógica de dados do Grimório."""
 
 import os
+import subprocess
 import sys
+
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 
+from tradutor.config import GerenciadorConfig
 from tradutor.config_usuario import PreferenciasUsuario
 from tradutor.i18n import I18n
-from tradutor.ui.tema import definir_tema, obter_tema_ativo, TEMAS
-from tradutor.config import GerenciadorConfig
+from tradutor.ui.tema import TEMAS, definir_tema, obter_tema_ativo
 
 
 @pytest.fixture(scope="module")
@@ -87,14 +89,14 @@ def test_locales_sem_chaves_duplicadas():
         chaves_vistas = set()
         duplicadas = []
 
-        def _verificar_pares(pares):
-            for k, v in pares:
-                if k in chaves_vistas:
-                    duplicadas.append(k)
-                chaves_vistas.add(k)
+        def _verificar_pares(pares, vistas=chaves_vistas, dups=duplicadas):
+            for k, _v in pares:
+                if k in vistas:
+                    dups.append(k)
+                vistas.add(k)
             return dict(pares)
 
-        with open(caminho, "r", encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8") as f:
             json.load(f, object_pairs_hook=_verificar_pares)
 
         assert not duplicadas, f"Chaves duplicadas em {codigo}.json: {duplicadas}"
@@ -109,10 +111,10 @@ def test_contrato_paridade_chaves_e_placeholders_locales(codigo_idioma):
     padrao_placeholder = re.compile(r"\{[^}]+\}")
     pasta_locales = I18n._diretorio_locales
 
-    with open(os.path.join(pasta_locales, "pt-br.json"), "r", encoding="utf-8") as f:
+    with open(os.path.join(pasta_locales, "pt-br.json"), encoding="utf-8") as f:
         base_pt = json.load(f)
 
-    with open(os.path.join(pasta_locales, f"{codigo_idioma}.json"), "r", encoding="utf-8") as f:
+    with open(os.path.join(pasta_locales, f"{codigo_idioma}.json"), encoding="utf-8") as f:
         alvo = json.load(f)
 
     chaves_pt = set(base_pt.keys())
@@ -153,8 +155,8 @@ def test_leitura_glossarios_grimorio():
     assert len(arquivos) >= 10, "Esperado ao menos 10 arquivos de glossario de animes."
 
     caminho_primeiro = os.path.join(pasta, arquivos[0])
-    with open(caminho_primeiro, "r", encoding="utf-8") as f:
-        linhas = [l.strip() for l in f if l.strip()]
+    with open(caminho_primeiro, encoding="utf-8") as f:
+        linhas = [linha.strip() for linha in f if linha.strip()]
     assert len(linhas) > 0, "O arquivo de glossario nao deve estar vazio."
 
 
@@ -184,7 +186,7 @@ def test_regressao_grimorio_no_exe_cria_pasta_copia_meipass_e_abre_explorer(tmp_
     mocker.patch.object(GerenciadorConfig, "ARQUIVO_GLOSSARIO_PADRAO", arq_global_exec)
     mocker.patch.object(GerenciadorConfig, "DIRETORIO_GLOSSARIOS", pasta_gloss_exec)
 
-    mock_startfile = mocker.patch("tradutor.ui.modal_grimorio.os.startfile", create=True)
+    mock_startfile = mocker.patch("tradutor.config.os.startfile", create=True)
 
     # Instancia sem criar janela Tk completa para testar a logica do ModalGrimorio isoladamente
     modal = ModalGrimorio.__new__(ModalGrimorio)
@@ -264,8 +266,9 @@ def test_remover_item_durante_execucao_nao_reativa_botao_iniciar_nem_duplica_pro
     """Regressão: remover item da fila com tradução em andamento não pode voltar o botão
     para 'INICIAR TRADUÇÃO' nem permitir que duas threads do Orquestrador rodem em paralelo."""
     import threading
-    from tradutor.orquestrador import OrquestradorTraducoes
+
     from tradutor.controlador import ControladorApp
+    from tradutor.orquestrador import OrquestradorTraducoes
 
     app = app_interface
     I18n.definir_idioma("pt-br")
@@ -328,7 +331,7 @@ def test_locales_sobrios_sem_emojis_decorativos():
     pasta_locales = I18n._diretorio_locales
     for codigo in I18n.IDIOMAS_SUPORTADOS:
         caminho = os.path.join(pasta_locales, f"{codigo}.json")
-        with open(caminho, "r", encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8") as f:
             dados = json.load(f)
         for chave, valor in dados.items():
             for emoji in emojis_proibidos:
@@ -339,9 +342,9 @@ def test_locales_sobrios_sem_emojis_decorativos():
 
 def test_verificacao_atualizacao_ao_iniciar_controlador(mocker):
     """Garante que o ControladorApp dispara checagem assíncrona ao iniciar conforme preferência."""
-    from tradutor.controlador import ControladorApp
     from tradutor.atualizador import ResultadoAtualizacao, VerificadorAtualizacao
     from tradutor.config_usuario import PreferenciasUsuario
+    from tradutor.controlador import ControladorApp
 
     mock_view = mocker.MagicMock()
     mock_model = mocker.MagicMock()
@@ -357,7 +360,7 @@ def test_verificacao_atualizacao_ao_iniciar_controlador(mocker):
     )
     mocker.patch.object(VerificadorAtualizacao, "verificar", return_value=res_nova)
 
-    ctrl = ControladorApp(mock_view, mock_model)
+    ControladorApp(mock_view, mock_model)
     # Aguarda a thread de fundo finalizar
     import time
     time.sleep(0.1)
@@ -399,8 +402,8 @@ def test_interface_perguntar_atualizacao_abre_navegador_se_confirmado(app_interf
 
 def test_modal_config_switch_atualizacoes(app_interface, mocker):
     """Garante que o switch de atualizações ao iniciar reflete e persiste as preferências."""
-    from tradutor.ui.modal_config import ModalConfiguracoes
     from tradutor.config_usuario import PreferenciasUsuario
+    from tradutor.ui.modal_config import ModalConfiguracoes
 
     PreferenciasUsuario.definir("verificar_atualizacoes_ao_iniciar", True)
     modal = ModalConfiguracoes(app_interface)
@@ -424,6 +427,7 @@ def test_modal_config_switch_atualizacoes(app_interface, mocker):
 def test_modal_config_abas_modulares_e_troca_idioma(app_interface):
     """Garante que ModalConfiguracoes compõe as 3 abas modulares e atualiza textos ao trocar idioma."""
     import customtkinter as ctk
+
     from tradutor.ui.config import AbaGeralConfig, AbaSistemaConfig, AbaSobreConfig
     from tradutor.ui.modal_config import ModalConfiguracoes
 
@@ -457,28 +461,40 @@ def test_modal_config_abas_modulares_e_troca_idioma(app_interface):
         modal.destroy()
 
 
-def test_inicializacao_interface_classica(app_interface, mocker):
+def test_inicializacao_interface_classica(tmp_path):
     """Garante que a interface clássica pode ser instanciada e configurada com o Controller."""
-    import tradutor.interface_classica as mod_classica
-    from tradutor.interface_classica import InterfaceGrafica as InterfaceClassica
-    from tradutor.orquestrador import OrquestradorTraducoes
-    from tradutor.controlador import ControladorApp
-
-    # Encerra a janela moderna como último teste do módulo antes de instanciar a janela clássica
-    app_interface.update_idletasks()
-    app_interface.destroy()
-    import time
-    time.sleep(0.05)
-
-    mocker.patch.object(mod_classica, "HAS_DND", False)
-    app = InterfaceClassica()
-    try:
-        model = OrquestradorTraducoes()
-        controller = ControladorApp(app, model)
-        assert app._controller is controller
-        assert "Tradutor" in app.title()
-    finally:
-        app.update_idletasks()
-        app.destroy()
+    raiz_projeto = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
+    prefs_temp = str(tmp_path / "preferencias_classica.json")
+    script = (
+        "import tradutor.interface_classica as mod_classica\n"
+        "from tradutor.config_usuario import PreferenciasUsuario\n"
+        "from tradutor.controlador import ControladorApp\n"
+        "from tradutor.interface_classica import InterfaceGrafica as InterfaceClassica\n"
+        "from tradutor.orquestrador import OrquestradorTraducoes\n"
+        f"PreferenciasUsuario.ARQUIVO_PREFERENCIAS = {prefs_temp!r}\n"
+        "PreferenciasUsuario._dados = None\n"
+        "mod_classica.HAS_DND = False\n"
+        "app = InterfaceClassica()\n"
+        "try:\n"
+        "    model = OrquestradorTraducoes()\n"
+        "    controller = ControladorApp(app, model)\n"
+        "    assert app._controller is controller\n"
+        "    assert 'Tradutor' in app.title()\n"
+        "finally:\n"
+        "    app.update_idletasks()\n"
+        "    app.destroy()\n"
+    )
+    env = os.environ.copy()
+    env.setdefault("TRADUTOR_LOG_DIR", str(tmp_path / "logs_classica"))
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=raiz_projeto,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Falha na interface clássica:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
 

@@ -1,10 +1,12 @@
 import os
 import sys
+
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 
 from tradutor.glossario import GerenciadorGlossario
+
 
 @pytest.fixture
 def gerenciador_mock(tmp_path, mocker):
@@ -16,7 +18,7 @@ def gerenciador_mock(tmp_path, mocker):
     mocker.patch('alimentar_glossario.auto_alimentar', return_value=None)
     mocker.patch('tradutor.anilist.auto_alimentar', return_value=None)
     mocker.patch('tradutor.glossario_port.AdaptadorAniListGraphQL.buscar_nomes_proprios', return_value=[])
-    
+
     # Cria o gerenciador sem carregar nada automático
     gg = GerenciadorGlossario(filepath=str(tmp_path / "fake_glossario.txt"))
     # Injetamos manualmente o dicionário para testar a lógica pura de tokenização
@@ -31,22 +33,22 @@ def gerenciador_mock(tmp_path, mocker):
 def test_apply_shield(gerenciador_mock):
     """Garante que as palavras chave são tokenizadas corretamente (isoladas de contexto)."""
     texto_original = "The Force is strong with Goku in Hogwarts."
-    
+
     texto_protegido, mapping = gerenciador_mock.apply_shield(texto_original)
-    
+
     # As chaves mais longas ganham tokens menores primeiro.
     # The Force -> TKGLOSS0T
     # Master Chief -> TKGLOSS1T
     # Hogwarts -> TKGLOSS2T
     # Goku -> TKGLOSS3T
-    
+
     assert "The Force" not in texto_protegido
     assert "Hogwarts" not in texto_protegido
     assert "Goku" not in texto_protegido
-    
+
     # Valida se os tokens foram inseridos
     assert "TKGLOSS" in texto_protegido
-    
+
     # Valida se o dicionário de mapeamento foi gerado corretamente
     valores = list(mapping.values())
     assert "A Força" in valores
@@ -61,9 +63,9 @@ def test_remove_shield(gerenciador_mock):
         "TKGLOSS3T": "Goku",
         "TKGLOSS2T": "Hogwarts"
     }
-    
+
     texto_restaurado = gerenciador_mock.remove_shield(texto_protegido, mapping)
-    
+
     assert texto_restaurado == "O A Força é forte com o Goku em Hogwarts."
 
 def test_remove_shield_resiliencia_ao_google(gerenciador_mock):
@@ -77,9 +79,9 @@ def test_remove_shield_resiliencia_ao_google(gerenciador_mock):
         "TKGLOSS3T": "Goku",
         "TKGLOSS2T": "Hogwarts"
     }
-    
+
     texto_restaurado = gerenciador_mock.remove_shield(texto_maltratado_pelo_google, mapping)
-    
+
     assert texto_restaurado == "O A Força é forte com Goku em Hogwarts."
 
 

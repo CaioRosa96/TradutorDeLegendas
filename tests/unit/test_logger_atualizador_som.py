@@ -1,15 +1,15 @@
 """Testes unitarios para o Logger de producao, Verificador de Atualizacoes e Som sintetizado."""
 
-from datetime import datetime
 import io
 import logging
 import os
 import sys
 import wave
-import pytest
+from datetime import datetime
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
+from tradutor.atualizador import ResultadoAtualizacao, VerificadorAtualizacao
 from tradutor.logger import (
     HandlerArquivoComTeto,
     detectar_sistema_operacional,
@@ -17,7 +17,6 @@ from tradutor.logger import (
     expurgar_logs_antigos,
     gerar_cabecalho_sessao,
 )
-from tradutor.atualizador import ResultadoAtualizacao, VerificadorAtualizacao
 from tradutor.som import gerar_wav_acorde_conclusao, tocar_som_conclusao
 from tradutor.versao import InfoVersao
 

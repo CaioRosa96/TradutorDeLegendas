@@ -7,9 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from tradutor.cli import construir_parser, _executar_pipeline_cli
+from tradutor.cli import _executar_pipeline_cli, construir_parser
 from tradutor.config import GerenciadorConfig
-from tradutor.config_usuario import PreferenciasUsuario
 from tradutor.contratos import ConfiguracaoPipeline
 from tradutor.estrategias.processador_mkv import ProcessadorMkv
 from tradutor.manipulador_mkv import ManipuladorMkv
@@ -24,8 +23,6 @@ from tradutor.transcritores import (
     ResultadoTranscricao,
     TranscritorResiliente,
 )
-from tradutor.transcritores.repositorio_modelos import RepositorioModelosWhisper
-from tradutor.transcritores.repositorio_runtime_gpu import RepositorioRuntimeGpu
 
 
 def test_motor_whisper_cpp_monta_comando_com_cwd_e_create_no_window(tmp_path, mocker):

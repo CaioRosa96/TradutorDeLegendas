@@ -20,8 +20,8 @@ from tradutor.contratos import (
     LinhaProtegida,
     ResultadoTraducaoLinha,
 )
-from tradutor.orquestrador import OrquestradorTraducoes
 from tradutor.glossario import GerenciadorGlossario
+from tradutor.orquestrador import OrquestradorTraducoes
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ class TestCompatibilidadeCache:
         texto, mapeamento = glossario.apply_shield(entrada)
         assert texto == mascarado
         assert mapeamento == mapa
-        assert hashlib.sha256(f"en_pt_{texto}".encode("utf-8")).hexdigest() == sha
+        assert hashlib.sha256(f"en_pt_{texto}".encode()).hexdigest() == sha
 
     @pytest.mark.parametrize("entrada, mascarado, mapa, sha", CASOS_GOLDEN)
     def test_proteger_equivale_ao_apply_shield(self, glossario, entrada, mascarado, mapa, sha):
