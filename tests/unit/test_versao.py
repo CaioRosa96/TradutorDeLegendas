@@ -1,22 +1,21 @@
 """Testes unitários para o contrato de versão e integridade da Fonte Única da Verdade (InfoVersao)."""
 import json
 import os
-import pytest
 
-from tradutor.versao import InfoVersao
 from tradutor.atualizador import VerificadorAtualizacao
-from tradutor.logger import VERSAO_APP
 from tradutor.i18n import I18n
+from tradutor.logger import VERSAO_APP
+from tradutor.versao import InfoVersao
 
 
 def test_contrato_info_versao_valores_e_formatadores():
     """Valida os valores base e os métodos auxiliares de formatação de InfoVersao."""
-    assert InfoVersao.NUMERO == "2.12.0"
+    assert InfoVersao.NUMERO == "2.13.0"
     assert InfoVersao.NOME_EDICAO == "Lossless Modern UI"
-    assert InfoVersao.tag() == "v2.12.0"
-    assert InfoVersao.completa() == "v2.12.0 (Lossless Modern UI)"
-    assert InfoVersao.titulo_janela("Tradutor") == "Tradutor — v2.12.0"
-    assert InfoVersao.formatar_rotulo_sobre("Versão {0}") == "Versão 2.12.0 (Lossless Modern UI)"
+    assert InfoVersao.tag() == "v2.13.0"
+    assert InfoVersao.completa() == "v2.13.0 (Lossless Modern UI)"
+    assert InfoVersao.titulo_janela("Tradutor") == "Tradutor — v2.13.0"
+    assert InfoVersao.formatar_rotulo_sobre("Versão {0}") == "Versão 2.13.0 (Lossless Modern UI)"
 
 
 def test_sincronizacao_consumidores_de_versao():
@@ -30,7 +29,7 @@ def test_i18n_locales_parametrizados_com_placeholder():
     pasta_locales = I18n._diretorio_locales
     for codigo in I18n.IDIOMAS_SUPORTADOS:
         caminho = os.path.join(pasta_locales, f"{codigo}.json")
-        with open(caminho, "r", encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8") as f:
             dados = json.load(f)
 
         assert "lbl_versao" in dados, f"Chave 'lbl_versao' ausente em {codigo}.json"

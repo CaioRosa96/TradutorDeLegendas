@@ -4,6 +4,24 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.13.0] - 2026-12-06
+
+### Adicionado
+- Arquivo `pyproject.toml` na raiz centralizando configurações de `ruff` (`target-version = "py311"`, regras `E, F, W, B, I, UP017, UP015, UP012, UP045, UP035, C901` com `max-complexity = 12`), `mypy` gradual (`check_untyped_defs`, `warn_unused_ignores`, `no_implicit_optional`), `coverage` (`source = ["tradutor"]`, `branch = true`), `pytest` e `[project.optional-dependencies].dev`.
+- Arquivo `requirements-dev.txt` separando ferramentas de testes, qualidade estática e empacotamento (`pytest`, `pytest-asyncio`, `pytest-mock`, `pytest-cov`, `ruff`, `mypy`, `pyinstaller`), mantendo `requirements.txt` enxuto para runtime.
+- Exportação de `__version__` a partir de `InfoVersao.NUMERO` em `tradutor/__init__.py`.
+- Método de infraestrutura `GerenciadorConfig.abrir_pasta_no_sistema` (`tradutor/config.py`) encapsulando abertura de diretórios no sistema operacional (`os.startfile` com fallback `explorer` / `open` / `xdg-open`).
+- Suíte de Fitness Functions AST em `tests/unit/test_arquitetura_ast.py` validando via AST as 5 portas `@runtime_checkable` (`EscudoTagsPort`, `CacheTraducaoPort`, `InteracaoUsuarioPort`, `BuscadorEntidadesPort`, `ManipuladorMidiaPort`), proibindo `subprocess` em `tradutor/ui/` e proibindo imports de `tkinter`/`customtkinter`/`tkinterdnd2` nas camadas de núcleo, motores e presenters puros.
+
+### Modificado
+- Removida a chamada direta a `subprocess.Popen(["explorer", ...])` de `tradutor/ui/modal_grimorio.py`, delegando para `GerenciadorConfig.abrir_pasta_no_sistema`.
+- Decompostos os 11 hotspots de complexidade ciclomática (`C901 > 12`) em `tradutor/cli.py`, `tradutor/estrategias/processador_base.py`, `tradutor/glossario.py`, `tradutor/particionador_texto.py`, `tradutor/tradutores/deepl.py`, `tradutor/tradutores/openai_compat.py`, `tradutor/transcritores/repositorio_modelos.py`, `tradutor/transcritores/whisperfile.py`, `tradutor/ui/modal_whisper.py`, `tradutor/ui/painel_gpu_whisper.py` e `tests/e2e/test_srt_lote.py`.
+- Zerados 100% dos apontamentos de `ruff check tradutor tests packaging` (incluindo `B904`, `B905`, `B023`, `B007`, `E741`, `F841`) e de `mypy tradutor` (incluindo correções de contrato em `tradutor/ui/tema.py`, `tradutor/servico_traducao.py`, `tradutor/transcritores/fabrica.py`, `tradutor/ui/gerenciador_fila.py`, `tradutor/ui/sincronizador_thread.py`, `tradutor/cache.py`, `tradutor/interface.py`, `tradutor/interface_classica.py` e motores `httpx`).
+- Atualizados `.github/workflows/tests.yml` (exigindo `ruff check`, `mypy tradutor`, `pytest tests/unit -v --cov=tradutor --cov-branch` e gate de cobertura do núcleo não-GUI `>= 80%` linhas e `>= 65%` branches) e `.github/workflows/release.yml` (instalando `requirements-dev.txt`).
+- Atualizada a versão centralizada em `InfoVersao.NUMERO` para `"2.13.0"`.
+
+---
+
 ## [2.12.0] - 2026-12-03
 
 ### Adicionado
