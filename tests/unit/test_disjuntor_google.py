@@ -12,7 +12,17 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 
 from tradutor.tradutores.google import ExcecaoDisjuntorAberto, MotorTraducaoGoogle
 
-TIMEOUT_SINCRONIA = 2.0
+TIMEOUT_SINCRONIA = 10.0
+
+
+def _aguardar_barreira(barreira: threading.Barrier, contexto: str) -> None:
+    """Sincroniza threads na barreira com mensagem explícita em caso de timeout."""
+    try:
+        barreira.wait(TIMEOUT_SINCRONIA)
+    except threading.BrokenBarrierError as exc:
+        raise TimeoutError(
+            f"Timeout ({TIMEOUT_SINCRONIA:.1f}s) ou quebra de sincronização em '{contexto}'."
+        ) from exc
 
 
 def _resposta_google_mock(status_code: int = 200, payload=None):
@@ -49,12 +59,13 @@ def test_half_open_nao_sobrescreve_disjuntor_reaberto_por_outra_thread(client_fa
 
     def pausar_thread_a(*_args, **_kwargs):
         a_decidiu.set()
-        b_terminou.wait(TIMEOUT_SINCRONIA)
+        if not b_terminou.wait(TIMEOUT_SINCRONIA):
+            raise TimeoutError(f"Timeout ({TIMEOUT_SINCRONIA:.1f}s) aguardando thread_b concluir.")
 
     logger_falso.info.side_effect = pausar_thread_a
 
     def thread_b():
-        a_decidiu.wait(TIMEOUT_SINCRONIA)
+        assert a_decidiu.wait(TIMEOUT_SINCRONIA), "Timeout aguardando decisão da thread A."
         motor._record_failure()
         b_terminou.set()
 
@@ -62,6 +73,7 @@ def test_half_open_nao_sobrescreve_disjuntor_reaberto_por_outra_thread(client_fa
     tb.start()
     motor._check_circuit()
     tb.join(TIMEOUT_SINCRONIA)
+    assert not tb.is_alive(), "Thread B não finalizou dentro do timeout."
 
     assert motor._failure_count == 3
     assert motor._is_open is True
@@ -76,7 +88,7 @@ def test_falhas_concorrentes_nao_perdem_incrementos(client_falso, logger_falso):
     barreira = threading.Barrier(total_threads)
 
     def registrar():
-        barreira.wait(TIMEOUT_SINCRONIA)
+        _aguardar_barreira(barreira, "test_falhas_concorrentes_nao_perdem_incrementos")
         for _ in range(falhas_por_thread):
             motor._record_failure()
 
@@ -84,7 +96,8 @@ def test_falhas_concorrentes_nao_perdem_incrementos(client_falso, logger_falso):
     for t in threads:
         t.start()
     for t in threads:
-        t.join()
+        t.join(TIMEOUT_SINCRONIA)
+        assert not t.is_alive(), "Thread de falha não finalizou dentro do timeout."
 
     assert motor._failure_count == total_threads * falhas_por_thread
 
@@ -95,7 +108,7 @@ def test_chamada_de_rede_permanece_fora_do_lock(client_falso, logger_falso):
     barreira = threading.Barrier(total_threads, timeout=TIMEOUT_SINCRONIA)
 
     def rede_simulada(_url, *, params=None, data=None, headers=None):
-        barreira.wait()
+        _aguardar_barreira(barreira, "test_chamada_de_rede_permanece_fora_do_lock")
         texto = data["q"]
         dest = params["tl"]
         return _resposta_google_mock(200, [[[f"[{dest}] {texto}", texto]]])
@@ -114,7 +127,8 @@ def test_chamada_de_rede_permanece_fora_do_lock(client_falso, logger_falso):
     for t in threads:
         t.start()
     for t in threads:
-        t.join()
+        t.join(TIMEOUT_SINCRONIA)
+        assert not t.is_alive(), "Thread de tradução não finalizou dentro do timeout."
 
     assert erros == []
     assert sorted(resultados) == ["[pt] linha 0", "[pt] linha 1", "[pt] linha 2"]
@@ -128,15 +142,19 @@ def test_isolamento_instancia_client_por_thread(logger_falso):
     barreira = threading.Barrier(2, timeout=TIMEOUT_SINCRONIA)
 
     def handler(request: httpx.Request) -> httpx.Response:
-        barreira.wait()
+        _aguardar_barreira(barreira, "test_isolamento_instancia_client_por_thread")
         return httpx.Response(200, json=[[["[pt] fala", "fala"]]])
 
     motor = MotorTraducaoGoogle(max_retries=1, transport=httpx.MockTransport(handler))
+    erros = []
 
     def worker(i):
-        motor.translate(f"fala {i}", "en", "pt")
-        with lock_lista:
-            instancias_vistas.append(id(motor._client))
+        try:
+            motor.translate(f"fala {i}", "en", "pt")
+            with lock_lista:
+                instancias_vistas.append(id(motor._client))
+        except Exception as exc:
+            erros.append(exc)
 
     t1 = threading.Thread(target=worker, args=(1,))
     t2 = threading.Thread(target=worker, args=(2,))
@@ -144,6 +162,8 @@ def test_isolamento_instancia_client_por_thread(logger_falso):
     t2.start()
     t1.join(TIMEOUT_SINCRONIA)
     t2.join(TIMEOUT_SINCRONIA)
+    assert not t1.is_alive() and not t2.is_alive(), "Thread do worker não finalizou dentro do timeout."
+    assert erros == []
 
     assert len(instancias_vistas) == 2
     assert instancias_vistas[0] != instancias_vistas[1]
