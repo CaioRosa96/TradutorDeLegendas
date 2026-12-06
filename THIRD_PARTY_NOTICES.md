@@ -13,7 +13,7 @@ Abaixo estão listados os avisos de direitos autorais, licenças e links para ob
 - **Autor / Copyright:** Copyright (c) Moritz Bunkus e colaboradores.
 - **Licença:** GNU General Public License, Version 2 (GPLv2).
 - **Forma de Integração:** Executado exclusivamente como processo externo independente via linha de comando (`mkvmerge -J`, `mkvmerge -o`, `mkvextract tracks`), sem linkagem estática ou dinâmica com o código Python deste repositório e sem qualquer modificação nos binários originais.
-- **Política de Distribuição nas Releases (100% MIT):** Os executáveis `TradutorLegendas.exe` e `TradutorLegendas_Classico.exe` publicados nas Releases do GitHub **não trazem binários sob licença GPLv2 embutidos**. Caso o usuário deseje processar arquivos de vídeo e `mkvmerge.exe` / `mkvextract.exe` não sejam detectados na pasta local (`mkvtoolnix/`), na instalação padrão do Windows (`C:\Program Files\MKVToolNix`) ou em outra pasta configurada pelo usuário, o aplicativo exibe uma janela de escolha permitindo baixá-los sob demanda ou apontar uma instalação já existente no computador.
+- **Política de Distribuição nas Releases (100% MIT):** Os pacotes `--onedir` (`TradutorLegendas-v*-win64.zip` e `TradutorLegendas-v*-Setup.exe`) publicados nas Releases do GitHub **não trazem binários sob licença GPLv2 embutidos**. Caso o usuário deseje processar arquivos de vídeo e `mkvmerge.exe` / `mkvextract.exe` não sejam detectados na pasta local (`mkvtoolnix/`), na instalação padrão do Windows (`C:\Program Files\MKVToolNix`) ou em outra pasta configurada pelo usuário, o aplicativo exibe uma janela de escolha permitindo baixá-los sob demanda ou apontar uma instalação já existente no computador.
 - **Texto Integral da Licença GPLv2:** https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 - **Código-Fonte Oficial do MKVToolNix:**
   - Página oficial de código-fonte: https://mkvtoolnix.download/source.html
@@ -54,5 +54,5 @@ As dependências Python listadas em `requirements.txt` possuem licenças permiss
 - **tkinterdnd2:** MIT License — Copyright (c) Eliav2 / Petasis.
 - **pysubs2:** MIT License — Copyright (c) Tomas Karabela.
 - **requests:** Apache License 2.0 — Copyright (c) Kenneth Reitz.
-- **googletrans:** MIT License — Copyright (c) SuHun Han.
-- **pytest / pytest-asyncio / pytest-mock:** MIT License.
+- **httpx:** BSD-3-Clause License — Copyright (c) Encode OSS Ltd.
+- **pytest / pytest-asyncio / pytest-mock / pytest-cov:** MIT License.

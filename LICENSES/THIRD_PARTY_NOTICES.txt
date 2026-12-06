@@ -1,0 +1,25 @@
+Avisos de Software de Terceiros (Third-Party Notices) - Tradutor de Legendas
+============================================================================
+
+O codigo-fonte original do projeto Tradutor de Legendas e licenciado sob a
+Licenca MIT (consulte MIT-TradutorDeLegendas.txt nesta pasta).
+
+1. MKVToolNix (mkvmerge e mkvextract) - GPLv2 (Mera Agregacao via subprocess)
+   - Copyright (c) Moritz Bunkus e colaboradores.
+   - Nenhum binario GPLv2 e embutido na distribuicao --onedir.
+   - Codigo-fonte oficial: https://gitlab.com/mbunkus/mkvtoolnix
+
+2. Mozilla Whisperfile / whisper.cpp / Modelos Whisper (Sidecar em bin/)
+   - Llamafile / Cosmopolitan: Apache License 2.0 (Mozilla Foundation / Justine Tunney).
+   - whisper.cpp e Pesos Whisper: MIT License (Georgi Gerganov / OpenAI).
+   - Codigo-fonte oficial: https://github.com/ggml-org/whisper.cpp
+
+3. FFmpeg (ffmpeg e ffprobe) - LGPLv2.1+ / GPLv2+ (Mera Agregacao opcional)
+   - Copyright (c) FFmpeg Developers (https://ffmpeg.org/legal.html).
+
+4. Bibliotecas Python Empacotadas
+   - CustomTkinter: MIT License (Tom Schimansky).
+   - tkinterdnd2: MIT License (Eliav2 / Petasis).
+   - pysubs2: MIT License (Tomas Karabela).
+   - httpx: BSD-3-Clause License (Encode OSS Ltd.).
+   - requests: Apache License 2.0 (Kenneth Reitz).

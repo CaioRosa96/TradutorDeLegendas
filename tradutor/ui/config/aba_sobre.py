@@ -134,13 +134,18 @@ class AbaSobreConfig:
                 text=I18n.t("lbl_nova_versao_disponivel").format(resultado.versao_remota, resultado.versao_atual),
                 text_color=CORES["destaque_verde"],
             )
+            acao = (
+                (lambda r=resultado: self._aplicar_atualizacao_onedir(r))
+                if getattr(resultado, "pode_auto_atualizar", False)
+                else (lambda: webbrowser.open_new_tab(resultado.url_download))
+            )
             self.btn_verificar_update.configure(
                 state="normal",
                 text=I18n.t("btn_baixar_atualizacao").format(resultado.versao_remota),
                 fg_color=CORES["destaque_verde"],
                 hover_color=CORES["destaque_verde_hover"],
                 text_color=CORES.get("btn_iniciar_txt", "#ffffff"),
-                command=lambda: webbrowser.open_new_tab(resultado.url_download),
+                command=acao,
             )
             return
 
@@ -153,6 +158,27 @@ class AbaSobreConfig:
             text=I18n.t("lbl_atualizado").format(resultado.versao_atual),
             text_color=CORES["destaque_verde"],
         )
+
+    def _aplicar_atualizacao_onedir(self, resultado) -> None:
+        """Baixa, valida SHA-256 em segundo plano e dispara substituicao --onedir."""
+        import os
+        import sys
+
+        self.btn_verificar_update.configure(state="disabled")
+        pasta_app = os.path.dirname(os.path.abspath(sys.executable))
+
+        def _worker():
+            try:
+                VerificadorAtualizacao.aplicar_atualizacao_onedir(
+                    resultado,
+                    diretorio_app=pasta_app,
+                    usar_script_externo=True,
+                )
+                self._modal_pai.after(0, lambda: self._modal_pai.master.destroy())
+            except Exception:
+                self._modal_pai.after(0, lambda: webbrowser.open_new_tab(resultado.url_download))
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def redefinir_textos(self):
         """Atualiza dinamicamente os textos da aba após alteração de idioma."""

@@ -1,4 +1,4 @@
-name: Publicar Release (Windows Standalone)
+name: Publicar Release (Windows --onedir + Inno Setup)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag da versao para publicar (ex: v2.8.0)"
+        description: "Tag da versao para publicar (ex: v2.14.0)"
         required: true
         type: string
 
@@ -68,6 +68,12 @@ jobs:
   build-release:
     needs: [validar-versao, build-runtime-gpu]
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: "."
 
     steps:
       - name: Checkout do codigo
@@ -78,15 +84,32 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Instalar dependencias e PyInstaller
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Lint estatico (ruff)
+        run: ruff check tradutor tests packaging
+
+      - name: Verificacao de tipos (mypy)
+        run: mypy tradutor
+
       - name: Executar Testes Unitarios de Verificacao
+        run: pytest tests/unit/ -v
+
+      - name: Executar Smoke E2E Offline
+        run: python tests/e2e/test_srt_lote.py
+
+      - name: Smoke Headless (TradutorLegendas26.py --check)
         run: |
-          pytest tests/unit/ -v
+          $env:TRADUTOR_LOG_DIR = Join-Path $env:RUNNER_TEMP "release_logs"
+          $env:TRADUTOR_CACHE_DB = Join-Path $env:RUNNER_TEMP "release_check.db"
+          python TradutorLegendas26.py --check --json
 
       - name: Baixar runtime GPU Vulkan compilado
         uses: actions/download-artifact@v4
@@ -94,28 +117,86 @@ jobs:
           name: whisper-vulkan-win-x64
           path: dist
 
-      - name: Compilar Executaveis Standalone (.exe)
+      - name: Garantir Inno Setup 6 (ISCC.exe) disponivel no runner
         run: |
-          python packaging/build.py --alvo todos --onefile
-          Get-ChildItem dist\*.exe, dist\whisper-vulkan-win-x64.zip | ForEach-Object {
-            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$hash  $($_.Name)" | Out-File -FilePath dist\SHA256SUMS.txt -Append -Encoding utf8
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidato = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidato) {
+              "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              choco install innosetup -y --no-progress
+              if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar Inno Setup 6 no runner." }
+            }
           }
 
-      - name: Extrair notas da versao do CHANGELOG.md
-        shell: pwsh
+      - name: Compilar distribuicao --onedir, instalador Inno Setup e SHA256SUMS.txt
+        run: python packaging/build.py --alvo todos --pacote-release --com-instalador
+
+      - name: Verificar LICENSES/, integridade SHA-256 multi-artefato e ausencia de .env
+        run: |
+          $versaoCodigo = (python -c "from tradutor.versao import InfoVersao; print(InfoVersao.NUMERO)").Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $versaoCodigo) {
+            throw "Falha ao ler InfoVersao.NUMERO."
+          }
+          $zipMod = Join-Path "dist" "TradutorLegendas-v$versaoCodigo-win64.zip"
+          $zipCls = Join-Path "dist" "TradutorLegendas_Classico-v$versaoCodigo-win64.zip"
+          $setupPath = Join-Path "dist" "TradutorLegendas-v$versaoCodigo-Setup.exe"
+          $vkPath = Join-Path "dist" "whisper-vulkan-win-x64.zip"
+          $sums = Join-Path "dist" "SHA256SUMS.txt"
+          foreach ($arq in @($zipMod, $zipCls, $setupPath, $vkPath, $sums)) {
+            if (-not (Test-Path $arq)) { throw "Artefato esperado ausente: $arq" }
+          }
+          if (-not (Test-Path "dist\TradutorLegendas\TradutorLegendas.exe")) { throw "TradutorLegendas.exe ausente." }
+          if (-not (Test-Path "dist\TradutorLegendas\LICENSES")) { throw "dist\TradutorLegendas\LICENSES ausente." }
+          $env:REL_VER = $versaoCodigo
+          @'
+          import hashlib, os, pathlib, zipfile
+
+          ver = os.environ["REL_VER"]
+          dist = pathlib.Path("dist")
+          sums_text = (dist / "SHA256SUMS.txt").read_text(encoding="utf-8").lower()
+          esperados = (
+              dist / f"TradutorLegendas-v{ver}-win64.zip",
+              dist / f"TradutorLegendas_Classico-v{ver}-win64.zip",
+              dist / f"TradutorLegendas-v{ver}-Setup.exe",
+              dist / "whisper-vulkan-win-x64.zip",
+          )
+          for artefato in esperados:
+              sha_real = hashlib.sha256(artefato.read_bytes()).hexdigest().lower()
+              assert f"{sha_real}  {artefato.name.lower()}" in sums_text, (
+                  f"SHA-256 divergente ou ausente em SHA256SUMS.txt para {artefato.name}"
+              )
+              print("Validado:", artefato.name, sha_real)
+          with zipfile.ZipFile(dist / f"TradutorLegendas-v{ver}-win64.zip") as zf:
+              nomes = [n.lower() for n in zf.namelist()]
+              assert not any(n.endswith("/.env") or n == ".env" for n in nomes), ".env vazou no pacote!"
+              assert not any(n.endswith("/preferencias.json") for n in nomes), "preferencias.json vazou!"
+              assert any(n.endswith("/tradutorlegendas.exe") for n in nomes), "TradutorLegendas.exe ausente no zip!"
+              assert any("/_internal/" in n for n in nomes), "_internal/ ausente no zip!"
+              assert any("/licenses/" in n for n in nomes), "LICENSES/ ausente no zip!"
+          '@ | python -
+
+      - name: Gerar notas da versao a partir do CHANGELOG.md
         run: |
           $tagName = "${{ github.event.inputs.tag || github.ref_name }}"
           $version = $tagName -replace '^v', ''
-          $changelog = Get-Content CHANGELOG.md -Raw -Encoding UTF8
-          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
-          $match = [regex]::Match($changelog, $pattern)
-          if ($match.Success) {
-            $notes = $match.Groups[1].Value.Trim()
-          } else {
-            $notes = "Release automatica da versao $tagName."
+          python packaging/release_notes.py --versao "$version" --saida release_notes.md
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path release_notes.md)) {
+            throw "Falha ao gerar release_notes.md."
           }
-          $notes | Out-File -FilePath release_notes.md -Encoding utf8
+
+      - name: Publicar artefatos da compilacao no Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: tradutor-win64-release
+          path: |
+            dist/TradutorLegendas-v*-win64.zip
+            dist/TradutorLegendas_Classico-v*-win64.zip
+            dist/TradutorLegendas-v*-Setup.exe
+            dist/whisper-vulkan-win-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
 
       - name: Publicar GitHub Release
         uses: softprops/action-gh-release@v2
@@ -127,8 +208,8 @@ jobs:
           prerelease: false
           fail_on_unmatched_files: true
           files: |
-            dist/TradutorLegendas.exe
-            dist/TradutorLegendas_Classico.exe
+            dist/TradutorLegendas-v*-Setup.exe
+            dist/TradutorLegendas-v*-win64.zip
+            dist/TradutorLegendas_Classico-v*-win64.zip
             dist/whisper-vulkan-win-x64.zip
             dist/SHA256SUMS.txt
-
