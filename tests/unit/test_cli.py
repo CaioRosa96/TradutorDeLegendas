@@ -198,3 +198,100 @@ def test_cli_alias_json_e_force_whisper_e_source_lang_detected(tmp_path, capsys)
         payload = json.loads(captured.out.strip())
         assert payload["source_lang_detected"] == "jpn"
         assert payload["exit_code"] == 0
+
+
+def test_cli_check_json_sem_input_valida_subsistemas(tmp_path, capsys, monkeypatch):
+    """Garante que --check nao exige --input e reporta MKVToolNix, FFmpeg, GPU/VRAM, SQLite e permissoes."""
+    from tradutor.cache import SCHEMA_VERSION
+    from tradutor.transcritores.hardware_gpu import InfoGPU
+
+    dir_exec = tmp_path / "exec_ok"
+    dir_logs = tmp_path / "logs_ok"
+    db_path = tmp_path / "check_cache.db"
+    dir_exec.mkdir()
+    monkeypatch.setenv("TRADUTOR_LOG_DIR", str(dir_logs))
+    monkeypatch.setenv("TRADUTOR_CACHE_DB", str(db_path))
+
+    gpu_mock = InfoGPU(
+        disponivel=True,
+        fabricante="nvidia",
+        nome="RTX 4060",
+        vram_total_mb=8192,
+        vram_livre_mb=6500,
+        suporta_vulkan=True,
+        suporta_cuda=True,
+    )
+
+    with patch("tradutor.config.GerenciadorConfig.DIRETORIO_EXECUCAO", str(dir_exec)), \
+         patch("tradutor.config.GerenciadorConfig.check_dependencies", return_value=True), \
+         patch("tradutor.config.GerenciadorConfig.get_mkvtoolnix_path", return_value="C:/MKVToolNix"), \
+         patch("tradutor.config.GerenciadorConfig.get_ffmpeg_path", return_value="C:/ffmpeg/ffmpeg.exe"), \
+         patch("tradutor.transcritores.hardware_gpu.DetectorHardwareGPU.detectar", return_value=gpu_mock):
+        ret = executar_cli(["--check", "--json"])
+
+    assert ret == CodigoSaidaCli.SUCESSO
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["status"] == "SUCESSO"
+    assert payload["exit_code"] == 0
+    assert payload["mkvtoolnix_disponivel"] is True
+    assert payload["mkvtoolnix_caminho"] == "C:/MKVToolNix"
+    assert payload["ffmpeg_disponivel"] is True
+    assert payload["ffmpeg_caminho"] == "C:/ffmpeg/ffmpeg.exe"
+    assert payload["gpu"]["disponivel"] is True
+    assert payload["gpu"]["nome"] == "RTX 4060"
+    assert payload["gpu"]["vram_livre_mb"] == 6500
+    assert payload["permissoes"]["escrita_execucao"] is True
+    assert payload["permissoes"]["escrita_logs"] is True
+    assert payload["cache_sqlite"]["ok"] is True
+    assert payload["cache_sqlite"]["schema_version"] == SCHEMA_VERSION
+
+
+def test_cli_check_texto_e_falha_permissao(tmp_path, capsys, monkeypatch):
+    """Valida saida legivel de --check e retorno de erro quando falta permissao de escrita."""
+    from tradutor.transcritores.hardware_gpu import InfoGPU
+
+    dir_exec = tmp_path / "exec_txt"
+    dir_logs = tmp_path / "logs_txt"
+    db_path = tmp_path / "check_txt.db"
+    dir_exec.mkdir()
+    monkeypatch.setenv("TRADUTOR_LOG_DIR", str(dir_logs))
+    monkeypatch.setenv("TRADUTOR_CACHE_DB", str(db_path))
+
+    gpu_ausente = InfoGPU(
+        disponivel=False,
+        fabricante="desconhecido",
+        nome="Sem GPU",
+        vram_total_mb=0,
+        vram_livre_mb=0,
+    )
+
+    with patch("tradutor.config.GerenciadorConfig.DIRETORIO_EXECUCAO", str(dir_exec)), \
+         patch("tradutor.config.GerenciadorConfig.check_dependencies", return_value=False), \
+         patch("tradutor.config.GerenciadorConfig.get_ffmpeg_path", return_value=None), \
+         patch("tradutor.transcritores.hardware_gpu.DetectorHardwareGPU.detectar", return_value=gpu_ausente):
+        ret_ok = executar_cli(["--check"])
+        saida_txt = capsys.readouterr().out
+        assert ret_ok == CodigoSaidaCli.SUCESSO
+        assert "MKVToolNix" in saida_txt
+        assert "FFmpeg" in saida_txt
+        assert "GPU" in saida_txt
+
+    with patch("tradutor.diagnostico_sistema.verificar_permissao_escrita", return_value=False), \
+         patch("tradutor.config.GerenciadorConfig.check_dependencies", return_value=False), \
+         patch("tradutor.config.GerenciadorConfig.get_ffmpeg_path", return_value=None), \
+         patch("tradutor.transcritores.hardware_gpu.DetectorHardwareGPU.detectar", return_value=gpu_ausente):
+        ret_err = executar_cli(["--check", "--json"])
+        payload_err = json.loads(capsys.readouterr().out.strip())
+        assert ret_err == CodigoSaidaCli.ERRO_FATAL_ARQUIVO
+        assert payload_err["status"] == "ERRO_FATAL_ARQUIVO"
+        assert payload_err["error_message"]
+
+
+def test_cli_sem_input_e_sem_check_retorna_erro_1(capsys):
+    """Quando --check nao e usado, omitir --input deve retornar codigo 1 controlado."""
+    ret = executar_cli(["--headless", "--json"])
+    assert ret == CodigoSaidaCli.ERRO_FATAL_ARQUIVO
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["exit_code"] == 1
+    assert "--input" in payload["error_message"]
+

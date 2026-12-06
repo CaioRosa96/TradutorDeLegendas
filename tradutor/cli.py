@@ -12,6 +12,7 @@ from enum import IntEnum
 
 from .config import GerenciadorConfig
 from .contratos import ConfiguracaoPipeline
+from .diagnostico_sistema import executar_diagnostico_sistema, formatar_relatorio_diagnostico
 from .estrategias.fabrica import FabricaProcessadores
 from .idiomas import Idiomas
 from .logger import app_logger
@@ -56,7 +57,12 @@ def construir_parser() -> argparse.ArgumentParser:
         description="Interface de Linha de Comando Headless do Tradutor de Legendas.",
     )
     parser.add_argument("--headless", action="store_true", help="Executa sem interface grafica.")
-    parser.add_argument("-i", "--input", required=True, help="Caminho do arquivo de video ou legenda.")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Valida MKVToolNix, FFmpeg, GPU/VRAM, cache SQLite e permissoes sem exigir --input.",
+    )
+    parser.add_argument("-i", "--input", required=False, default=None, help="Caminho do arquivo de video ou legenda.")
     parser.add_argument("-o", "--output-dir", default=None, help="Diretorio de saida customizado.")
     parser.add_argument("-s", "--src", default="auto", help="Idioma de origem (padrao: auto).")
     parser.add_argument("-d", "--dest", default="pt", help="Idioma de destino (padrao: pt).")
@@ -399,18 +405,45 @@ def _emitir_resposta_cli(resultado: ResultadoExecucaoCli, json_output: bool, log
     return resultado.exit_code
 
 
+def _executar_modo_check(json_output: bool, log: Callable[[str], None]) -> int:
+    """Executa o autodiagnostico --check e emite JSON ou relatorio legivel."""
+    diag = executar_diagnostico_sistema()
+    if json_output:
+        if sys.stdout is not None:
+            sys.stdout.write(json.dumps(diag.para_dict(), ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+        return diag.exit_code
+    log(formatar_relatorio_diagnostico(diag))
+    return diag.exit_code
+
+
 def executar_cli(args_list: Sequence[str] | None = None) -> int:
     """Ponto de entrada da execucao em modo headless."""
     parser = construir_parser()
     args = parser.parse_args(args_list)
+    json_output = bool(args.json_output)
+    log = _criar_logger_cli(json_output)
+
+    if getattr(args, "check", False):
+        return _executar_modo_check(json_output, log)
+
+    inicio_tempo = time.time()
+    if not args.input:
+        faltando = _criar_resultado(
+            "ERRO_FATAL_ARQUIVO",
+            CodigoSaidaCli.ERRO_FATAL_ARQUIVO,
+            "",
+            str(args.dest or "pt"),
+            args.anime_title,
+            inicio_tempo,
+            error_message="O argumento -i/--input e obrigatorio quando --check nao for informado.",
+        )
+        return _emitir_resposta_cli(faltando, json_output, log)
 
     if getattr(args, "force_whisper", False):
         args.enable_whisper = True
 
-    inicio_tempo = time.time()
     input_path = os.path.abspath(args.input)
-    json_output = bool(args.json_output)
-    log = _criar_logger_cli(json_output)
 
     validacao = _validar_entrada(args, input_path, inicio_tempo)
     if isinstance(validacao, ResultadoExecucaoCli):

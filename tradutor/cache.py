@@ -4,8 +4,17 @@ import sqlite3
 import threading
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
+from typing import Final
 
 from .config import GerenciadorConfig
+
+SCHEMA_VERSION: Final[int] = 1
+_COLUNAS_ESQUEMA_V1: Final[tuple[tuple[str, str], ...]] = (
+    ("src_lang", "TEXT"),
+    ("dest_lang", "TEXT"),
+    ("texto_traduzido", "TEXT"),
+    ("data_criacao", "TIMESTAMP"),
+)
 
 
 class CacheTraducoes:
@@ -16,30 +25,37 @@ class CacheTraducoes:
     Funciona como Checkpoint: se uma tradução grande cair aos 90%,
     a próxima tentativa vai pular os primeiros 90% instantaneamente.
     """
+    SCHEMA_VERSION = SCHEMA_VERSION
     TIMEOUT_SEGUNDOS = 30.0
     CHUNK_PARAMETROS = 500
 
-    def __init__(self, db_path="cache_traducoes.db"):
+    def __init__(self, db_path: str | None = None):
         self._lock = threading.RLock()
-        if os.path.isabs(db_path):
-            self.db_path = db_path
+        caminho = db_path or os.environ.get("TRADUTOR_CACHE_DB") or "cache_traducoes.db"
+        if os.path.isabs(caminho):
+            self.db_path = caminho
         else:
-            self.db_path = os.path.join(GerenciadorConfig.DIRETORIO_EXECUCAO, db_path)
+            self.db_path = os.path.join(GerenciadorConfig.DIRETORIO_EXECUCAO, caminho)
         self._init_db()
 
-    def _get_connection(self):
+    def _get_connection(self) -> sqlite3.Connection:
         """Retorna uma conexão SQLite configurada com timeout estendido para alta concorrência."""
         conn = sqlite3.connect(self.db_path, timeout=self.TIMEOUT_SEGUNDOS, check_same_thread=False)
         conn.execute("PRAGMA busy_timeout=30000;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
 
-    def _init_db(self):
-        """Cria a tabela de cache e ativa o modo WAL para leitura/escrita concorrente."""
+    def _init_db(self) -> None:
+        """Cria a tabela de cache, aplica migrações via PRAGMA user_version e ativa o modo WAL."""
+        pasta_pai = os.path.dirname(os.path.abspath(self.db_path))
+        if pasta_pai:
+            os.makedirs(pasta_pai, exist_ok=True)
         with self._lock, closing(self._get_connection()) as conn, conn:
-            conn.execute('PRAGMA journal_mode=WAL;')
-            conn.execute('PRAGMA synchronous=NORMAL;')
-            conn.execute('''
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=NORMAL;")
+            versao_atual = int(conn.execute("PRAGMA user_version;").fetchone()[0])
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS traducoes (
                     hash_origem TEXT PRIMARY KEY,
                     src_lang TEXT,
@@ -47,7 +63,25 @@ class CacheTraducoes:
                     texto_traduzido TEXT,
                     data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
-            ''')
+                """
+            )
+            if versao_atual < self.SCHEMA_VERSION:
+                self._migrar_schema_legado(conn)
+                conn.execute(f"PRAGMA user_version = {int(self.SCHEMA_VERSION)};")
+
+    @staticmethod
+    def _migrar_schema_legado(conn: sqlite3.Connection) -> None:
+        """Garante que bancos legados (user_version=0) possuam todas as colunas do esquema v1."""
+        existentes = {row[1] for row in conn.execute("PRAGMA table_info(traducoes);").fetchall()}
+        for nome_coluna, tipo_coluna in _COLUNAS_ESQUEMA_V1:
+            if nome_coluna not in existentes:
+                conn.execute(f"ALTER TABLE traducoes ADD COLUMN {nome_coluna} {tipo_coluna};")
+
+    def obter_versao_schema(self) -> int:
+        """Retorna o número formal do esquema gravado em PRAGMA user_version."""
+        with closing(self._get_connection()) as conn:
+            row = conn.execute("PRAGMA user_version;").fetchone()
+            return int(row[0]) if row else 0
 
     def _gerar_hash(
         self,

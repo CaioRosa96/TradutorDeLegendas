@@ -174,3 +174,66 @@ def test_cache_satisfaz_contrato_cache_traducao_port(cache_temporario):
     assert RepositorioCacheSqlite is CacheTraducoes
 
 
+def test_schema_version_definida_em_banco_novo_e_preservada_apos_limpeza(tmp_path):
+    """Garante que bancos novos gravem PRAGMA user_version == SCHEMA_VERSION e preservem apos VACUUM."""
+    from tradutor.cache import SCHEMA_VERSION
+
+    assert SCHEMA_VERSION >= 1
+    assert CacheTraducoes.SCHEMA_VERSION == SCHEMA_VERSION
+
+    db_novo = tmp_path / "subpasta" / "novo_cache.db"
+    cache = CacheTraducoes(db_path=str(db_novo))
+    assert cache.obter_versao_schema() == SCHEMA_VERSION
+
+    with sqlite3.connect(str(db_novo)) as conn:
+        user_ver = int(conn.execute("PRAGMA user_version;").fetchone()[0])
+    assert user_ver == SCHEMA_VERSION
+
+    cache.put("Teste", "en", "pt", "Teste PT")
+    cache.limpar_tudo()
+    assert cache.obter_versao_schema() == SCHEMA_VERSION
+
+
+def test_migracao_banco_legado_user_version_zero_preserva_dados(tmp_path):
+    """Simula banco legado (user_version=0 e colunas parciais) e valida migracao in-place."""
+    from tradutor.cache import SCHEMA_VERSION
+
+    db_legado = tmp_path / "legado_v0.db"
+    with sqlite3.connect(str(db_legado)) as conn:
+        conn.execute(
+            """
+            CREATE TABLE traducoes (
+                hash_origem TEXT PRIMARY KEY,
+                texto_traduzido TEXT
+            )
+            """
+        )
+        # Calcula hash legado Google para ("Hello", "en", "pt")
+        import hashlib
+
+        h = hashlib.sha256(b"en_pt_Hello").hexdigest()
+        conn.execute(
+            "INSERT INTO traducoes (hash_origem, texto_traduzido) VALUES (?, ?)",
+            (h, "Olá Legado"),
+        )
+        assert int(conn.execute("PRAGMA user_version;").fetchone()[0]) == 0
+
+    cache = CacheTraducoes(db_path=str(db_legado))
+    assert cache.obter_versao_schema() == SCHEMA_VERSION
+    assert cache.get("Hello", "en", "pt") == "Olá Legado"
+
+    # Deve aceitar novas insercoes com todas as colunas do schema atual
+    cache.put("World", "en", "pt", "Mundo")
+    assert cache.get("World", "en", "pt") == "Mundo"
+
+
+def test_variavel_ambiente_tradutor_cache_db(tmp_path, monkeypatch):
+    """Permite isolar o caminho padrao do cache via TRADUTOR_CACHE_DB (ex.: --check em CI)."""
+    db_env = tmp_path / "ci_env_cache.db"
+    monkeypatch.setenv("TRADUTOR_CACHE_DB", str(db_env))
+    cache = CacheTraducoes()
+    assert os.path.abspath(cache.db_path) == os.path.abspath(str(db_env))
+    assert os.path.isfile(db_env)
+
+
+

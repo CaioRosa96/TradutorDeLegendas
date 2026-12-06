@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sys
 
-if "--headless" in sys.argv:
+if "--headless" in sys.argv or "--check" in sys.argv:
     from tradutor.cli import executar_cli
     sys.exit(executar_cli(sys.argv[1:]))
 
