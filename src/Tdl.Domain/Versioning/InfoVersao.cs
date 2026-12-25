@@ -5,7 +5,7 @@ namespace Tdl.Domain.Versioning;
 /// </summary>
 public static class InfoVersao
 {
-    public const string Numero = "3.0.0";
+    public const string Numero = "3.0.1";
     public const string NomeEdicao = "Lossless Modern UI";
 
     public static string Tag() => $"v{Numero}";

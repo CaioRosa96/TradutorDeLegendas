@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RollForward>Major</RollForward>
-    <Version>3.0.0</Version>
+    <Version>3.0.1</Version>
     <Authors>CaioRosa96</Authors>
     <Product>Tradutor de Legendas</Product>
     <Deterministic>true</Deterministic>

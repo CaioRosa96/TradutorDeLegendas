@@ -4,6 +4,18 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [3.0.1] - 2026-12-25
+
+### Corrigido
+- **Auto-update no diálogo inicial (`MainWindow.PerguntarAtualizacao`):** ao confirmar a atualização automática exibida na inicialização do aplicativo, o TDL agora baixa, valida o hash `SHA-256`, dispara o script de substituição e reinicia automaticamente (com progresso inline no rodapé), recorrendo ao navegador apenas quando não há permissão/suporte local ou em caso de falha registrada em log.
+- **Propagação do diretório da aplicação (`ControladorApp`):** a verificação em segundo plano ao iniciar agora informa `diretorioApp` ao `VerificadorAtualizacao`, garantindo a detecção correta de `PodeAutoAtualizar` em instalações locais.
+- **Resiliência do download e substituição (`AplicadorAtualizacaoDiretorio` e `AbaSobreView`):** unificado o fluxo de execução via `VerificadorAtualizacao.ExecutarOuAbrirNavegadorAsync`, exibindo progresso percentual inline, registrando falhas em `LoggerRotativo.Error`, ampliando o timeout de download de 30 segundos para 5 minutos e adicionando backup/rollback de `e_sqlite3.dll` e `LICENSES` no script `.cmd` de substituição.
+
+### Adicionado
+- **Testes de regressão para auto-update (`PresentationZeroGuiTests`):** 4 novos testes cobrindo backup/rollback de `e_sqlite3.dll` e `LICENSES` no script `.cmd`, execução *in-place* sem abrir o navegador, fallback com registro de erro em falha de rede e propagação de `diretorioApp` pelo `ControladorApp` (totalizando 99 testes automatizados).
+
+---
+
 ## [3.0.0] - 2026-12-25
 
 ### Adicionado

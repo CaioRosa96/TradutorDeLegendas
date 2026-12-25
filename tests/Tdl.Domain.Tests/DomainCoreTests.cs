@@ -11,10 +11,10 @@ public sealed class DomainCoreTests
     [Fact]
     public void InfoVersao_MantemFonteUnica()
     {
-        Assert.Equal("3.0.0", InfoVersao.Numero);
-        Assert.Equal("v3.0.0", InfoVersao.Tag());
-        Assert.Contains("3.0.0", InfoVersao.FormatarRotuloSobre("Versão {0}"));
-        Assert.Equal("Tradutor — v3.0.0", InfoVersao.TituloJanela("Tradutor"));
+        Assert.Equal("3.0.1", InfoVersao.Numero);
+        Assert.Equal("v3.0.1", InfoVersao.Tag());
+        Assert.Contains("3.0.1", InfoVersao.FormatarRotuloSobre("Versão {0}"));
+        Assert.Equal("Tradutor — v3.0.1", InfoVersao.TituloJanela("Tradutor"));
     }
 
     [Theory]
