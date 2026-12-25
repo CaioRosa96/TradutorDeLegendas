@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>TradutorLegendas</AssemblyName>
+    <RootNamespace>Tdl.Desktop</RootNamespace>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon Condition="Exists('..\..\assets\tradutor.ico')">..\..\assets\tradutor.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\Tdl.Presentation\Locales\*.json"
+             Link="locales\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Tdl.Domain\Tdl.Domain.csproj" />
+    <ProjectReference Include="..\Tdl.Application\Tdl.Application.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Persistence\Tdl.Adapters.Persistence.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Translation\Tdl.Adapters.Translation.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Media\Tdl.Adapters.Media.csproj" />
+    <ProjectReference Include="..\Tdl.Presentation\Tdl.Presentation.csproj" />
+  </ItemGroup>
+</Project>

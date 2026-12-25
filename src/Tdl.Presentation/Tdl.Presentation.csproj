@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>Tdl.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\*.json" LogicalName="Tdl.Presentation.Locales.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Tdl.Domain\Tdl.Domain.csproj" />
+    <ProjectReference Include="..\Tdl.Application\Tdl.Application.csproj" />
+  </ItemGroup>
+</Project>

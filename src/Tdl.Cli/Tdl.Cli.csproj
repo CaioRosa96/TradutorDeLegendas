@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TradutorLegendas.Cli</AssemblyName>
+    <RootNamespace>Tdl.Cli</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <StripSymbols>true</StripSymbols>
+    <SuppressGenerateILCompilerExplicitPackageReferenceWarning>true</SuppressGenerateILCompilerExplicitPackageReferenceWarning>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="9.0.23" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Tdl.Domain\Tdl.Domain.csproj" />
+    <ProjectReference Include="..\Tdl.Application\Tdl.Application.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Persistence\Tdl.Adapters.Persistence.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Translation\Tdl.Adapters.Translation.csproj" />
+    <ProjectReference Include="..\Tdl.Adapters.Media\Tdl.Adapters.Media.csproj" />
+    <ProjectReference Include="..\Tdl.Presentation\Tdl.Presentation.csproj" />
+  </ItemGroup>
+</Project>
