@@ -312,12 +312,6 @@ paket-files/
 # CodeRush personal settings
 .cr/personal
 
-# Python Tools for Visual Studio (PTVS)
-__pycache__/
-*.pyc
-venv/
-.venv/
-
 # Cake - Uncomment if you are using it
 # tools/**
 # !tools/packages.config
@@ -363,28 +357,31 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-docs/ideias_descartadas.md
+
+# Rascunhos locais de documentacao (ai-memory-architect)
+docs/rascunhos/
 
 # Banco de dados SQLite local de cache de traducoes
 cache_traducoes.db
+cache_traducoes.db*
 *.db
 
-# Memória persistente e contexto de agentes de IA
+# Memoria persistente e contexto local de agentes de IA
 AGENTS.md
 .agents/
 contexto/
 .contexto/
-contexto_gemini/
-gerar_contexto_gemini.py
 
 # Preferencias locais do usuario (configuracoes de UI)
 preferencias.json
 
-# Artefatos de compilação PyInstaller
-build/
-dist/
-packaging/*.spec
+# Glossarios especificos do usuario (mantendo apenas LEIA_ME.txt no Git)
+glossarios/*
+!glossarios/LEIA_ME.txt
 
+# Artefatos de distribuicao e empacotamento
+dist/
+release_notes.md
 
 # Ferramentas e Binarios Externos de Midia (Desacoplados do Git)
 mkvtoolnix/
@@ -393,14 +390,12 @@ tests/data/*.mp4
 tests/data/legendas/*_*.srt
 tests/output/
 
-# Arquivos locais de projeto Visual Studio
-*.pyproj
-*.slnx
-
-# Rascunhos e pacotes temporarios de design
-contexto_ui.txt
-tradutor_ui_sobria.zip
-tradutor_ui_sobria/
+# Artefatos .NET / Avalonia / Native AOT
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
+TestResults/
 
 # Variaveis de ambiente locais
 .env

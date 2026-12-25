@@ -1,4 +1,4 @@
-name: Publicar Release (Windows --onedir + Inno Setup)
+name: Publicar Release (Windows .NET 9 + Inno Setup)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag da versao para publicar (ex: v2.14.0)"
+        description: "Tag da versao para publicar (ex: v3.0.0)"
         required: true
         type: string
 
@@ -21,45 +21,36 @@ concurrency:
 jobs:
   validar-versao:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Checkout do codigo
         uses: actions/checkout@v4
 
-      - name: Configurar Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Validar tag contra InfoVersao.NUMERO
+      - name: Validar tag contra InfoVersao.Numero
         env:
           TAG_ALVO: ${{ github.event.inputs.tag || github.ref_name }}
           GITHUB_REF_FULL: ${{ github.ref }}
         run: |
-          python - <<'PY'
-          import os
-          import sys
-          from tradutor.versao import InfoVersao
+          $ErrorActionPreference = "Stop"
+          $arquivoVersao = "src/Tdl.Domain/Versioning/InfoVersao.cs"
+          $conteudo = Get-Content -LiteralPath $arquivoVersao -Raw -Encoding UTF8
+          if ($conteudo -notmatch 'public const string Numero\s*=\s*"([^"]+)"') {
+            throw "Nao foi possivel extrair InfoVersao.Numero de $arquivoVersao"
+          }
+          $numero = $Matches[1].Trim()
+          $esperada = "v$numero"
+          $tagAlvo = ($env:TAG_ALVO ?? "").Trim()
+          $refFull = ($env:GITHUB_REF_FULL ?? "").Trim()
 
-          esperada = InfoVersao.tag()
-          tag_alvo = os.environ.get("TAG_ALVO", "").strip()
-          ref_full = os.environ.get("GITHUB_REF_FULL", "").strip()
-
-          if tag_alvo != esperada:
-              print(
-                  f"ERRO: Tag '{tag_alvo}' nao coincide com InfoVersao.NUMERO ('{InfoVersao.NUMERO}', esperado '{esperada}').",
-                  file=sys.stderr,
-              )
-              sys.exit(1)
-
-          if ref_full.startswith("refs/tags/") and ref_full != f"refs/tags/{esperada}":
-              print(
-                  f"ERRO: Referencia '{ref_full}' nao coincide com 'refs/tags/{esperada}'.",
-                  file=sys.stderr,
-              )
-              sys.exit(1)
-
-          print(f"OK: Tag '{tag_alvo}' validada contra InfoVersao.NUMERO ({InfoVersao.NUMERO}).")
-          PY
+          if ($tagAlvo -ne $esperada) {
+            throw "ERRO: Tag '$tagAlvo' nao coincide com InfoVersao.Numero ('$numero', esperado '$esperada')."
+          }
+          if ($refFull.StartsWith("refs/tags/") -and $refFull -ne "refs/tags/$esperada") {
+            throw "ERRO: Referencia '$refFull' nao coincide com 'refs/tags/$esperada'."
+          }
+          Write-Host "OK: Tag '$tagAlvo' validada contra InfoVersao.Numero ($numero)."
 
   build-runtime-gpu:
     needs: validar-versao
@@ -71,45 +62,22 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      PYTHONUTF8: "1"
-      PYTHONPATH: "."
 
     steps:
       - name: Checkout do codigo
         uses: actions/checkout@v4
 
-      - name: Configurar Python 3.11
-        uses: actions/setup-python@v5
+      - name: Configurar .NET 9 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          python-version: "3.11"
-          cache: "pip"
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
+          dotnet-version: '9.0.x'
 
-      - name: Instalar dependencias e PyInstaller
+      - name: Restaurar, compilar (-warnaserror) e executar testes (.NET 9)
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
-
-      - name: Lint estatico (ruff)
-        run: ruff check tradutor tests packaging
-
-      - name: Verificacao de tipos (mypy)
-        run: mypy tradutor
-
-      - name: Executar Testes Unitarios de Verificacao
-        run: pytest tests/unit/ -v
-
-      - name: Executar Smoke E2E Offline
-        run: python tests/e2e/test_srt_lote.py
-
-      - name: Smoke Headless (TradutorLegendas26.py --check)
-        run: |
-          $env:TRADUTOR_LOG_DIR = Join-Path $env:RUNNER_TEMP "release_logs"
-          $env:TRADUTOR_CACHE_DB = Join-Path $env:RUNNER_TEMP "release_check.db"
-          python TradutorLegendas26.py --check --json
+          $ErrorActionPreference = "Stop"
+          dotnet restore TradutorLegendas.sln
+          dotnet build TradutorLegendas.sln -c Release --no-restore -warnaserror
+          dotnet test TradutorLegendas.sln -c Release --no-build --logger "console;verbosity=normal"
 
       - name: Baixar runtime GPU Vulkan compilado
         uses: actions/download-artifact@v4
@@ -119,70 +87,101 @@ jobs:
 
       - name: Garantir Inno Setup 6 (ISCC.exe) disponivel no runner
         run: |
+          $ErrorActionPreference = "Stop"
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
           if (-not $iscc) {
-            $candidato = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-            if (Test-Path $candidato) {
-              "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $pastaInno = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6"
+            $candidato = Join-Path $pastaInno "ISCC.exe"
+            if (Test-Path -LiteralPath $candidato) {
+              $pastaInno | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             } else {
               choco install innosetup -y --no-progress
               if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar Inno Setup 6 no runner." }
             }
           }
 
-      - name: Compilar distribuicao --onedir, instalador Inno Setup e SHA256SUMS.txt
-        run: python packaging/build.py --alvo todos --pacote-release --com-instalador
+      - name: Compilar distribuicao .NET 9, instalador Inno Setup 6 e SHA256SUMS.txt
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File packaging/build.ps1 -ComInstalador -PularTestes
 
-      - name: Verificar LICENSES/, integridade SHA-256 multi-artefato e ausencia de .env
+      - name: Auditar SHA256SUMS.txt, conteudo do pacote e smoke test (--check --json)
         run: |
-          $versaoCodigo = (python -c "from tradutor.versao import InfoVersao; print(InfoVersao.NUMERO)").Trim()
-          if ($LASTEXITCODE -ne 0 -or -not $versaoCodigo) {
-            throw "Falha ao ler InfoVersao.NUMERO."
+          $ErrorActionPreference = "Stop"
+          $conteudoVersao = Get-Content -LiteralPath "src/Tdl.Domain/Versioning/InfoVersao.cs" -Raw -Encoding UTF8
+          if ($conteudoVersao -notmatch 'public const string Numero\s*=\s*"([^"]+)"') {
+            throw "Falha ao ler InfoVersao.Numero."
           }
-          $zipMod = Join-Path "dist" "TradutorLegendas-v$versaoCodigo-win64.zip"
-          $zipCls = Join-Path "dist" "TradutorLegendas_Classico-v$versaoCodigo-win64.zip"
-          $setupPath = Join-Path "dist" "TradutorLegendas-v$versaoCodigo-Setup.exe"
+          $ver = $Matches[1].Trim()
+          $zipPath = Join-Path "dist" "TradutorLegendas-v$ver-win64.zip"
+          $setupPath = Join-Path "dist" "TradutorLegendas-v$ver-Setup.exe"
           $vkPath = Join-Path "dist" "whisper-vulkan-win-x64.zip"
-          $sums = Join-Path "dist" "SHA256SUMS.txt"
-          foreach ($arq in @($zipMod, $zipCls, $setupPath, $vkPath, $sums)) {
-            if (-not (Test-Path $arq)) { throw "Artefato esperado ausente: $arq" }
-          }
-          if (-not (Test-Path "dist\TradutorLegendas\TradutorLegendas.exe")) { throw "TradutorLegendas.exe ausente." }
-          if (-not (Test-Path "dist\TradutorLegendas\LICENSES")) { throw "dist\TradutorLegendas\LICENSES ausente." }
-          $env:REL_VER = $versaoCodigo
-          @'
-          import hashlib, os, pathlib, zipfile
+          $sumsPath = Join-Path "dist" "SHA256SUMS.txt"
 
-          ver = os.environ["REL_VER"]
-          dist = pathlib.Path("dist")
-          sums_text = (dist / "SHA256SUMS.txt").read_text(encoding="utf-8").lower()
-          esperados = (
-              dist / f"TradutorLegendas-v{ver}-win64.zip",
-              dist / f"TradutorLegendas_Classico-v{ver}-win64.zip",
-              dist / f"TradutorLegendas-v{ver}-Setup.exe",
-              dist / "whisper-vulkan-win-x64.zip",
-          )
-          for artefato in esperados:
-              sha_real = hashlib.sha256(artefato.read_bytes()).hexdigest().lower()
-              assert f"{sha_real}  {artefato.name.lower()}" in sums_text, (
-                  f"SHA-256 divergente ou ausente em SHA256SUMS.txt para {artefato.name}"
-              )
-              print("Validado:", artefato.name, sha_real)
-          with zipfile.ZipFile(dist / f"TradutorLegendas-v{ver}-win64.zip") as zf:
-              nomes = [n.lower() for n in zf.namelist()]
-              assert not any(n.endswith("/.env") or n == ".env" for n in nomes), ".env vazou no pacote!"
-              assert not any(n.endswith("/preferencias.json") for n in nomes), "preferencias.json vazou!"
-              assert any(n.endswith("/tradutorlegendas.exe") for n in nomes), "TradutorLegendas.exe ausente no zip!"
-              assert any("/_internal/" in n for n in nomes), "_internal/ ausente no zip!"
-              assert any("/licenses/" in n for n in nomes), "LICENSES/ ausente no zip!"
-          '@ | python -
+          foreach ($arq in @($zipPath, $setupPath, $vkPath, $sumsPath)) {
+            if (-not (Test-Path -LiteralPath $arq)) { throw "Artefato esperado ausente: $arq" }
+          }
+
+          $sumsTexto = (Get-Content -LiteralPath $sumsPath -Raw -Encoding UTF8).ToLowerInvariant()
+          foreach ($arq in @($zipPath, $setupPath, $vkPath)) {
+            $shaReal = (Get-FileHash -LiteralPath $arq -Algorithm SHA256).Hash.ToLowerInvariant()
+            $nomeArq = (Split-Path -Leaf $arq).ToLowerInvariant()
+            if (-not $sumsTexto.Contains("$shaReal  $nomeArq")) {
+              throw "SHA-256 divergente ou ausente em SHA256SUMS.txt para $nomeArq"
+            }
+            Write-Host "Validado SHA-256: $nomeArq ($shaReal)"
+          }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zf = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zipPath).Path)
+          try {
+            $nomes = @($zf.Entries | ForEach-Object { $_.FullName.Replace('\', '/').ToLowerInvariant() })
+          } finally {
+            $zf.Dispose()
+          }
+
+          if (-not ($nomes -contains "tradutorlegendas/tradutorlegendas.exe")) { throw "TradutorLegendas.exe ausente no ZIP!" }
+          if (-not ($nomes -contains "tradutorlegendas/tradutorlegendas.cli.exe")) { throw "TradutorLegendas.Cli.exe ausente no ZIP!" }
+          if (-not ($nomes | Where-Object { $_ -like "tradutorlegendas/licenses/*" })) { throw "LICENSES/ ausente no ZIP!" }
+          foreach ($loc in @("pt-br.json", "en.json", "es.json", "ja.json", "zh-cn.json")) {
+            if (-not ($nomes -contains "tradutorlegendas/locales/$loc")) { throw "Locale ausente no ZIP: $loc" }
+          }
+
+          foreach ($n in $nomes) {
+            if ($n -match '(^|/)\.env(\.local)?$') { throw ".env vazou no pacote ZIP: $n" }
+            if ($n -match '(^|/)preferencias\.json$') { throw "preferencias.json vazou no pacote ZIP: $n" }
+            if ($n -match '(^|/)_internal/') { throw "_internal/ legado nao deve existir no pacote .NET 9: $n" }
+            if ($n.EndsWith(".pdb")) { throw "Simbolo de depuracao .pdb vazou no pacote ZIP: $n" }
+            $base = Split-Path -Leaf $n
+            if ($base -match '^(mkvmerge|mkvextract|ffmpeg|ffprobe|whisper)' -or $base.EndsWith(".llamafile")) {
+              throw "Violacao GPLv2/sidecar detectada no pacote ZIP: $n"
+            }
+          }
+
+          $env:TRADUTOR_LOG_DIR = Join-Path $env:RUNNER_TEMP "release_smoke_logs"
+          $env:TRADUTOR_CACHE_DB = Join-Path $env:RUNNER_TEMP "release_smoke.db"
+          foreach ($exe in @("dist/TradutorLegendas/TradutorLegendas.Cli.exe", "dist/TradutorLegendas/TradutorLegendas.exe")) {
+            $psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $exe).Path, "--check --json")
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $stdout = $proc.StandardOutput.ReadToEnd()
+            $stderr = $proc.StandardError.ReadToEnd()
+            $proc.WaitForExit()
+            if ($proc.ExitCode -ne 0) { throw "Smoke test falhou para $exe (exit=$($proc.ExitCode), stderr=$stderr)" }
+            $json = $stdout | ConvertFrom-Json
+            if ([int]$json.exit_code -ne 0 -or -not $json.cache_sqlite.ok -or [int]$json.cache_sqlite.schema_version -ne 1) {
+              throw "Payload JSON invalido no smoke test de $exe : $stdout"
+            }
+            Write-Host "Smoke test OK: $exe (versao=$($json.versao_app), schema_version=$($json.cache_sqlite.schema_version))"
+          }
 
       - name: Gerar notas da versao a partir do CHANGELOG.md
         run: |
+          $ErrorActionPreference = "Stop"
           $tagName = "${{ github.event.inputs.tag || github.ref_name }}"
           $version = $tagName -replace '^v', ''
-          python packaging/release_notes.py --versao "$version" --saida release_notes.md
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path release_notes.md)) {
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging/generate-release-notes.ps1 -Versao "$version" -Saida release_notes.md
+          if (-not (Test-Path -LiteralPath "release_notes.md")) {
             throw "Falha ao gerar release_notes.md."
           }
 
@@ -192,7 +191,6 @@ jobs:
           name: tradutor-win64-release
           path: |
             dist/TradutorLegendas-v*-win64.zip
-            dist/TradutorLegendas_Classico-v*-win64.zip
             dist/TradutorLegendas-v*-Setup.exe
             dist/whisper-vulkan-win-x64.zip
             dist/SHA256SUMS.txt
@@ -210,6 +208,5 @@ jobs:
           files: |
             dist/TradutorLegendas-v*-Setup.exe
             dist/TradutorLegendas-v*-win64.zip
-            dist/TradutorLegendas_Classico-v*-win64.zip
             dist/whisper-vulkan-win-x64.zip
             dist/SHA256SUMS.txt

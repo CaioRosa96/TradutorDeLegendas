@@ -4,9 +4,9 @@ Avisos de Software de Terceiros (Third-Party Notices) - Tradutor de Legendas
 O codigo-fonte original do projeto Tradutor de Legendas e licenciado sob a
 Licenca MIT (consulte MIT-TradutorDeLegendas.txt nesta pasta).
 
-1. MKVToolNix (mkvmerge e mkvextract) - GPLv2 (Mera Agregacao via subprocess)
+1. MKVToolNix (mkvmerge e mkvextract) - GPLv2 (Mera Agregacao via processo externo)
    - Copyright (c) Moritz Bunkus e colaboradores.
-   - Nenhum binario GPLv2 e embutido na distribuicao --onedir.
+   - Nenhum binario GPLv2 e embutido na distribuicao (.NET 9 Single-File / Native AOT).
    - Codigo-fonte oficial: https://gitlab.com/mbunkus/mkvtoolnix
 
 2. Mozilla Whisperfile / whisper.cpp / Modelos Whisper (Sidecar em bin/)
@@ -17,9 +17,8 @@ Licenca MIT (consulte MIT-TradutorDeLegendas.txt nesta pasta).
 3. FFmpeg (ffmpeg e ffprobe) - LGPLv2.1+ / GPLv2+ (Mera Agregacao opcional)
    - Copyright (c) FFmpeg Developers (https://ffmpeg.org/legal.html).
 
-4. Bibliotecas Python Empacotadas
-   - CustomTkinter: MIT License (Tom Schimansky).
-   - tkinterdnd2: MIT License (Eliav2 / Petasis).
-   - pysubs2: MIT License (Tomas Karabela).
-   - httpx: BSD-3-Clause License (Encode OSS Ltd.).
-   - requests: Apache License 2.0 (Kenneth Reitz).
+4. Componentes .NET 9 e Bibliotecas Empacotadas
+   - .NET 9 Runtime (dotnet/runtime): MIT License (.NET Foundation and Contributors).
+   - Avalonia UI (Avalonia, Avalonia.Desktop, Themes.Fluent, Fonts.Inter): MIT License (AvaloniaUI OU).
+   - Microsoft.Data.Sqlite: MIT License (.NET Foundation and Contributors).
+   - SQLitePCLRaw (e_sqlite3.dll): Apache License 2.0 (Eric Sink) / SQLite em Dominio Publico.
