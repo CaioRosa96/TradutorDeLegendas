@@ -75,7 +75,7 @@ A inspeção do código-fonte real validou integralmente os 5 problemas de engen
   3. **Otimização do Fallback Sequencial:** Antes de iterar linha a linha no fallback, consulta `get_many` de uma só vez e grava as novas traduções ao final com `put_many`.
 
 ### Etapa 6: Higiene de UI e Segurança de Script (`tradutor/ui/header.py`, `iniciar.bat`) [Baixo]
-- **`tradutor/ui/header.py`:** Em `HeaderView.redefinir_textos()` (linhas 144-145), remover os prefixos de emoji (`🎨 ` e `📖 `) que não existem em `_construir_widgets()`, mantendo consistência visual ao alternar idiomas.
+- **`tradutor/ui/header.py`:** Em `HeaderView.redefinir_textos()` (linhas 144-145), remover os prefixos de emoji (`\U0001F3A8 ` e `\U0001F4D6 `) que não existem em `_construir_widgets()`, mantendo consistência visual ao alternar idiomas.
 - **`iniciar.bat`:** Executar `pip install -r requirements.txt` com verificação SSL padrão, utilizando `--trusted-host` apenas como fallback condicional (`if errorlevel 1`) caso o usuário esteja atrás de proxy corporativo.
 - *(Nota: Verificou-se que `tests/scripts/preparar_video.py` está completo com 78 linhas no disco local; o truncamento na linha 46 ocorreu apenas na visualização web anterior).*
 
@@ -357,8 +357,8 @@ from .tradutores import MotorTraducaoGoogle
     def redefinir_textos(self):
         """Atualiza os textos traduziveis apos troca de idioma."""
         self.lbl_sub.configure(text=I18n.t("app_sub"))
-        self.btn_tema.configure(text=f"🎨 {I18n.t('btn_visualizar')}")
-        self.btn_grimorio.configure(text=f"📖 {I18n.t('btn_grimorio')}")
+        self.btn_tema.configure(text=f"\U0001F3A8 {I18n.t('btn_visualizar')}")
+        self.btn_grimorio.configure(text=f"\U0001F4D6 {I18n.t('btn_grimorio')}")
         self.lbl_status.configure(text=I18n.t("status_pronto"))
 =======
     def redefinir_textos(self):

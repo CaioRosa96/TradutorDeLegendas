@@ -6,7 +6,7 @@ Este documento detalha o plano arquitetural e de implementacao para desacoplar c
 
 ## 1. Diagnostico Atual e Motivacao Juridica/Tecnica
 
-1. **Situacao Atual no Empacotamento ([build.py](../packaging/build.py)):**
+1. **Situacao Atual no Empacotamento (build.py):**
    - O script `packaging/build.py` verifica se `mkvmerge.exe` e `mkvextract.exe` existem na maquina de build e os injeta dentro do `.exe` via `--add-binary` (no modo `--onefile`) ou copia a pasta `mkvtoolnix/` para `dist/` (no modo `--onedir`).
    - Como o **MKVToolNix** e licenciado sob **GPLv2**, distribuir seus binarios embutidos dentro de um executavel unico (`--onefile`) gera atrito de conformidade entre MIT e GPLv2 (exigencia de oferta de codigo-fonte correspondente da mesma versao binaria embutida e debate sobre *combined work* vs. *mere aggregation*), alem de adicionar ~35 MB extras ao `.exe`.
 2. **Estado Desejado:**
@@ -23,7 +23,7 @@ Este documento detalha o plano arquitetural e de implementacao para desacoplar c
 ```mermaid
 flowchart TD
     A["Usuario seleciona ou inicia traducao de Video (.mkv, .mp4, etc.)"] --> B{"Verificar caminhos em GerenciadorConfig"}
-    B -->|"1. Pasta customizada (preferencias.json)\n2. Pasta local (mkvtoolnix/ ou bin/)\n3. Pasta padrao (C:\\Program Files\\MKVToolNix ou PATH)"| C{"Binarios encontrados?"}
+    B -->|"1. Pasta customizada (preferencias.json)\n2. Pasta local (mkvtoolnix/ ou bin/)\n3. Pasta padrao (%ProgramFiles%\MKVToolNix ou PATH)"| C{"Binarios encontrados?"}
     C -->|"Sim"| D["Prossegue com extracao e traducao normalmente"]
     C -->|"Nao"| E["Exibe ModalDependenciasExternas"]
     E -->|"Opcao 1: Deseja baixa-los?"| F["Download portatil oficial em background thread\ncom barra de progresso para pasta local mkvtoolnix/"]
@@ -48,27 +48,27 @@ flowchart TD
 
 ### Etapa 1: Desacoplamento Total no Build e CI/CD (`100% MIT`)
 - **Arquivos alvo:**
-  - [`packaging/build.py`](../packaging/build.py)
-  - [`.github/workflows/release.yml`](../.github/workflows/release.yml)
+  - `packaging/build.py`
+  - [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 - **Acoes:**
   1. Remover de `compilar_alvo` em `packaging/build.py` a injecao `--add-binary` de `mkvmerge.exe` e `mkvextract.exe`.
   2. Remover a copia automatica da pasta `mkvtoolnix/` no pos-build de `packaging/build.py`.
-  3. Remover de [`GerenciadorConfig`](../tradutor/config.py) a busca por `mkvtoolnix` dentro de `DIRETORIO_RECURSOS` (`sys._MEIPASS`), pois o executavel congelado nao carregara mais binarios embutidos.
+  3. Remover de `GerenciadorConfig` a busca por `mkvtoolnix` dentro de `DIRETORIO_RECURSOS` (`sys._MEIPASS`), pois o executavel congelado nao carregara mais binarios embutidos.
 
 ---
 
 ### Etapa 2: Evolucao da Resolucao de Caminhos e Preferencias Persistentes
 - **Arquivos alvo:**
-  - [`tradutor/config_usuario.py`](../tradutor/config_usuario.py)
-  - [`tradutor/config.py`](../tradutor/config.py)
-  - [`tradutor/manipulador_mkv.py`](../tradutor/manipulador_mkv.py)
+  - `tradutor/config_usuario.py`
+  - `tradutor/config.py`
+  - `tradutor/manipulador_mkv.py`
 - **Acoes:**
   1. Manter a chave `"mkvtoolnix_custom": ""` em `PreferenciasUsuario.PADRAO` e adicionar `"ffmpeg_custom": ""` para casos em que o `ffmpeg.exe` esteja em pasta separada.
   2. Padronizar em `GerenciadorConfig` a ordem de busca para **MKVToolNix** (`mkvmerge.exe` e `mkvextract.exe`):
      - **Prioridade 1 (Pasta customizada do usuario):** Caminho salvo em `PreferenciasUsuario.obter("mkvtoolnix_custom")`.
      - **Prioridade 2 (Pasta local portatil):** `<DIRETORIO_EXECUCAO>/mkvtoolnix/` e `<DIRETORIO_EXECUCAO>/bin/`.
-     - **Prioridade 3 (Pastas padrao do sistema e PATH):** `C:\Program Files\MKVToolNix`, `C:\Program Files (x86)\MKVToolNix` e `shutil.which("mkvmerge")`.
-  3. Padronizar em `GerenciadorConfig.get_ffmpeg_path()` a mesma hierarquia (`ffmpeg_custom` -> `bin/` ou `mkvtoolnix/` local -> `C:\Program Files\ffmpeg\bin` -> `shutil.which("ffmpeg")`), substituindo a busca isolada em `ManipuladorMkv._localizar_ffmpeg`.
+     - **Prioridade 3 (Pastas padrao do sistema e PATH):** `%ProgramFiles%\MKVToolNix`, `%ProgramFiles% (x86)\MKVToolNix` e `shutil.which("mkvmerge")`.
+  3. Padronizar em `GerenciadorConfig.get_ffmpeg_path()` a mesma hierarquia (`ffmpeg_custom` -> `bin/` ou `mkvtoolnix/` local -> `%ProgramFiles%\ffmpeg\bin` -> `shutil.which("ffmpeg")`), substituindo a busca isolada em `ManipuladorMkv._localizar_ffmpeg`.
   4. Criar metodo `GerenciadorConfig.validar_pasta_mkvtoolnix(caminho: str) -> bool` que verifica se a pasta informada (ou sua subpasta `bin/`) contem `mkvmerge.exe` e `mkvextract.exe`.
 
 ---
@@ -104,11 +104,11 @@ flowchart TD
 
 ### Etapa 5: Integracao no Fluxo de Execucao (`InterfaceGrafica`, `ControladorApp`, `ProcessadorMkv` e `ModalConfiguracoes`)
 - **Arquivos alvo:**
-  - [`tradutor/interface.py`](../tradutor/interface.py)
-  - [`tradutor/controlador.py`](../tradutor/controlador.py)
-  - [`tradutor/orquestrador.py`](../tradutor/orquestrador.py)
-  - [`tradutor/estrategias/processador_mkv.py`](../tradutor/estrategias/processador_mkv.py)
-  - [`tradutor/ui/modal_config.py`](../tradutor/ui/modal_config.py)
+  - `tradutor/interface.py`
+  - `tradutor/controlador.py`
+  - `tradutor/orquestrador.py`
+  - `tradutor/estrategias/processador_mkv.py`
+  - `tradutor/ui/modal_config.py`
 - **Acoes:**
   1. **Interceptacao Contextual ao Adicionar ou Iniciar Video:**
      - Em `InterfaceGrafica` (ao adicionar arquivos de video na fila ou clicar em `Iniciar Traducao` com videos na fila, alem de callback thread-safe `ask_dependencies_cb` em `ProcessadorMkv.prepare`), verificar se `GerenciadorConfig.check_dependencies()` retorna `False`.
@@ -129,7 +129,7 @@ flowchart TD
 ### Etapa 7: Suite de Testes Automatizados e Atualizacao de Licencas
 - **Arquivos alvo:**
   - Novo arquivo de teste: `tests/unit/test_instalador_dependencias.py`
-  - [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) e [`README.md`](../README.md)
+  - [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) e [`README.md`](../../README.md)
 - **Casos de Teste Unitarios (`pytest`):**
   1. `test_deteccao_prioriza_pasta_customizada_usuario`: cria `mkvmerge.exe` e `mkvextract.exe` simulados em uma pasta fora do padrao (`tmp_path / "meus_programas"`), configura `mkvtoolnix_custom` e valida que `GerenciadorConfig.check_dependencies()` retorna `True` e resolve aquele caminho.
   2. `test_validacao_pasta_invalida_rejeita_diretorio_sem_executaveis`: garante que selecionar uma pasta vazia retorna `False` e nao corrompe `preferencias.json`.

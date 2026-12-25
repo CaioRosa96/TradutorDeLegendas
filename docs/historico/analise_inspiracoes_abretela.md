@@ -32,11 +32,11 @@ Embora o dominio funcional seja diferente (compartilhamento de tela P2P via WebR
 - **Como o `abretela` faz:**
   1. **Retencao automatica (`prune`):** Mantem apenas os ultimos 7 dias de arquivo `.log` (`KEEP_DAYS = 7`), apagando os mais antigos na inicializacao e na virada de meia-noite.
   2. **Teto contra loop de erro (`MAX_BYTES = 20 MB`):** Impede que uma falha em loop lote o SSD do usuario.
-  3. **Sonda de permissao de escrita (`pick_dir`):** Testa gravar um arquivo `.teste` na pasta `logs/` ao lado do `.exe`. Se o aplicativo estiver instalado em diretorio restrito (como `C:\Program Files`), faz fallback transparente para `%LOCALAPPDATA%`.
+  3. **Sonda de permissao de escrita (`pick_dir`):** Testa gravar um arquivo `.teste` na pasta `logs/` ao lado do `.exe`. Se o aplicativo estiver instalado em diretorio restrito (como `%ProgramFiles%`), faz fallback transparente para `%LOCALAPPDATA%`.
   4. **Cabecalho de diagnostico real do Windows 11/10:** Le `CurrentBuildNumber` e `DisplayVersion` do registro do Windows (`build >= 22000` -> Windows 11, corrigindo o fato de o Windows 11 se reportar como Windows 10 para APIs legadas) e grava no topo do log:
      `===== Tradutor de Legendas v2.8.0 · Windows 11 24H2 (build 26200) · Python 3.11.9 =====`
   5. **Hook global de excecoes (`panic::set_hook`):** Qualquer erro fatal nao tratado na thread principal ou em threads de trabalho e gravado no arquivo de log antes de encerrar.
-- **Como aplicar aqui ([`tradutor/logger.py`](../tradutor/logger.py)):**
+- **Como aplicar aqui (`tradutor/logger.py`):**
   - Evoluir `setup_logger()` (atualmente com apenas 39 linhas basicas) incorporando a limpeza dos 7 dias (`prune`), limite de tamanho, fallback para `LOCALAPPDATA`, cabecalho de diagnostico do Windows e `sys.excepthook` / `threading.excepthook`.
 
 ---
@@ -78,7 +78,7 @@ Embora o dominio funcional seja diferente (compartilhamento de tela P2P via WebR
 ### Ideia 6: Estrutura de `README.md` com Guia Direto e Aviso do Windows SmartScreen
 - **Como o `abretela` faz:**
   - Coloca logo no topo do `README.md` o passo a passo de 3 linhas para quem quer apenas baixar o `.exe` na aba Releases, acompanhado de um bloco `> [!WARNING]` explicando a tela *"O Windows protegeu o computador"* (SmartScreen para executaveis sem certificado comercial caro: clicar em **Mais informacoes** -> **Executar assim mesmo**).
-- **Como aplicar aqui ([`README.md`](../README.md)):**
+- **Como aplicar aqui ([`README.md`](../../README.md)):**
   - Adicionar a secao rapida de download do executavel standalone com o alerta explicativo do Windows SmartScreen.
 
 ---

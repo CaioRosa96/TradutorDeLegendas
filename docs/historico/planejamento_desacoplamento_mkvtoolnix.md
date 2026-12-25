@@ -21,7 +21,7 @@ Atualmente, o código-fonte proprietário do projeto (Python, testes, JSONs de i
 ## 2. Garantias Técnicas: `git rm --cached`, Histórico Git e `.gitattributes`
 
 1. **Preservação dos Arquivos Físicos Locais:**
-   - O comando `git rm -r --cached mkvtoolnix/` remove o rastreamento apenas do índice do Git (`HEAD`), **mantendo 100% dos arquivos intactos no disco local** (`d:\programas\TaradutorLegendas26\mkvtoolnix\`).
+   - O comando `git rm -r --cached mkvtoolnix/` remove o rastreamento apenas do índice do Git (`HEAD`), **mantendo 100% dos arquivos intactos no disco local** (`<raiz-do-repositorio>/mkvtoolnix/`).
 2. **Distinção entre `HEAD` (`git archive`) e Histórico `.git/objects`:**
    - `git rm --cached` faz com que o commit atual (`HEAD`) e qualquer pacote gerado por `git archive` caiam imediatamente para **~340 KB**.
    - Os *blobs* antigos permanecem no histórico `.git/objects/pack` para clones completos até que (opcionalmente e apenas sob ordem explícita do usuário) seja executado `git filter-repo` ou clone superficial (`git clone --depth 1`).
@@ -46,7 +46,7 @@ git rm --cached TradutorLegendas26.pyproj TradutorLegendas26.slnx
 ### Passo 3: Automação Real e Verificação SSL em `iniciar.bat`
 1. **Segurança SSL (`perfil_caio §2`):** Executar `pip install -r requirements.txt` com validação normal de certificado SSL/TLS; utilizar `--trusted-host` exclusivamente como contingência (`if errorlevel 1`).
 2. **Detecção e Extração Completa do MKVToolNix:**
-   - Verifica `C:\Program Files\MKVToolNix\mkvmerge.exe` e `mkvtoolnix\mkvmerge.exe`.
+   - Verifica `%ProgramFiles%\MKVToolNix\mkvmerge.exe` e `mkvtoolnix\mkvmerge.exe`.
    - Caso ausente em ambos, tenta instalar via `winget install MoritzBunkus.MKVToolNix --silent` ou baixa o pacote portátil `.7z` e o extrai automaticamente utilizando `tar.exe -xf` nativo do Windows 10/11 (ou `7z.exe`), movendo os binários para `mkvtoolnix\`.
 
 ### Passo 4: Resolução Dinâmica em `packaging/build.py` e `.spec` (`AGENTS.md §5.6`)
@@ -122,7 +122,7 @@ python TradutorLegendas26.py
 
 echo.
 echo [INFO] Verificando dependencias do MKVToolNix...
-if exist "C:\Program Files\MKVToolNix\mkvmerge.exe" (
+if exist "%ProgramFiles%\MKVToolNix\mkvmerge.exe" (
     echo [INFO] MKVToolNix detectado na instalacao do sistema.
 ) else if exist "mkvtoolnix\mkvmerge.exe" (
     echo [INFO] MKVToolNix portatil detectado na pasta local.
@@ -133,7 +133,7 @@ if exist "C:\Program Files\MKVToolNix\mkvmerge.exe" (
         echo [INFO] Instalando MKVToolNix oficial via Winget...
         winget install --id MoritzBunkus.MKVToolNix -e --accept-source-agreements --accept-package-agreements
     ) else (
-        echo [AVISO] Instale o MKVToolNix em C:\Program Files\MKVToolNix ou extraia na pasta mkvtoolnix\.
+        echo [AVISO] Instale o MKVToolNix em %ProgramFiles%\MKVToolNix ou extraia na pasta mkvtoolnix\.
     )
 )
 
@@ -170,6 +170,6 @@ python TradutorLegendas26.py
 
 ## 5. Critérios de Validação Pós-Condição
 
-1. **Verificação Física (`Test-Path`):** `d:\programas\TaradutorLegendas26\mkvtoolnix\mkvmerge.exe` e `tests\data\VideoForTest.mkv` devem permanecer intactos no disco local.
+1. **Verificação Física (`Test-Path`):** `<raiz-do-repositorio>/mkvtoolnix/mkvmerge.exe` e `tests\data\VideoForTest.mkv` devem permanecer intactos no disco local.
 2. **Suíte de Testes:** `.\venv\Scripts\pytest tests\unit -v` deve passar 100% dos testes sem regressão.
 3. **Verificação de Índice:** `git status -s` deve listar a remoção dos binários apenas do índice (`D `) e modificação de `.gitignore`, `.gitattributes`, `iniciar.bat` e `packaging/build.py`.

@@ -4,8 +4,8 @@
 
 Este plano adapta e promove a proposta de aceleracao de transcricao local por GPU para a versao **v2.12.0** do **TradutorLegendas26**, partindo da base arquitetural consolidada na tag `v2.11.0`:
 
-1. **Limitacao atual do binario CPU (`whisperfile`):** a transcricao local utiliza exclusivamente o executavel Mozilla Whisperfile (`v0.8.13`) em [tradutor/transcritores/whisperfile.py](../tradutor/transcritores/whisperfile.py), onde `-ng / --no-gpu` tem padrao ativo e nao ha bibliotecas pre-compiladas (`ggml-vulkan.dll`, `ggml-cuda.dll` ou `ggml-rocm.dll`), exigindo toolchains pesados em disco para compilacao em tempo de execucao e sem suporte a GPUs Intel (`OPENVINO = 0`).
-2. **Inspecao previa apenas de CPU/RAM:** o [RecomendadorModeloWhisper](../tradutor/transcritores/recomendador.py) analisa RAM livre, nucleos de CPU, metadados MKV e acustica via FFmpeg, mas nao consulta hardware GPU, suporte a Vulkan/CUDA, VRAM livre real nem garante que o modelo escolhido caiba integralmente na VRAM (offload completo).
+1. **Limitacao atual do binario CPU (`whisperfile`):** a transcricao local utiliza exclusivamente o executavel Mozilla Whisperfile (`v0.8.13`) em tradutor/transcritores/whisperfile.py, onde `-ng / --no-gpu` tem padrao ativo e nao ha bibliotecas pre-compiladas (`ggml-vulkan.dll`, `ggml-cuda.dll` ou `ggml-rocm.dll`), exigindo toolchains pesados em disco para compilacao em tempo de execucao e sem suporte a GPUs Intel (`OPENVINO = 0`).
+2. **Inspecao previa apenas de CPU/RAM:** o RecomendadorModeloWhisper analisa RAM livre, nucleos de CPU, metadados MKV e acustica via FFmpeg, mas nao consulta hardware GPU, suporte a Vulkan/CUDA, VRAM livre real nem garante que o modelo escolhido caiba integralmente na VRAM (offload completo).
 3. **Ausencia de pacote Vulkan Windows oficial no upstream:** verificacoes nas releases oficiais de `ggml-org/whisper.cpp` (serie `v1.9.x` / `b5907`) mostram pacotes Windows apenas para CPU/OpenBLAS (~9-21 MB) e CUDA (`cuda-11.8.0` ~731 MB / `cuda-12.4.0` ~702 MB), sem binario Vulkan x64 pronto. Por seguranca de supply-chain, o aplicativo nao deve baixar binarios de terceiros nao verificados.
 4. **Objetivo da v2.12.0:** entregar diagnostico deterministico de GPU e VRAM livre para **NVIDIA, AMD e Intel**, validacao rigorosa de offload completo por modelo, runtime **Vulkan (`whisper-cli.exe` + `ggml-vulkan.dll`)** leve (~15-25 MB) compilado de forma reprodutivel via CI proprio com validacao `SHA-256`, reaproveitamento local de pesos `ggml-*.bin` extraidos dos `.llamafile` em `bin/`, roteamento polimorfico via fabrica mantendo fallback automatico para CPU (`MotorWhisperfile`), integracao integral em `ConfiguracaoPipeline` / CLI headless e UI modular com paridade nos 5 idiomas.
 
@@ -70,7 +70,7 @@ flowchart TD
   - Tabela `ORCAMENTO_VRAM_MB`: `{"tiny": 380, "small": 900, "medium": 2100, "large-v3": 3800}`.
   - Metodo puro `cabe_na_vram(modelo_id: str, info_gpu: InfoGPU) -> tuple[bool, str]` validando disponibilidade, suporte Vulkan/CUDA e margem livre para offload completo (100% na GPU).
 
-#### [MODIFY] [tradutor/transcritores/recomendador.py](../tradutor/transcritores/recomendador.py)
+#### [MODIFY] tradutor/transcritores/recomendador.py
 - Estender os dataclasses imutaveis `PerfilHardwareMidia` e `DiagnosticoAudioWhisper` com campos retrocompativeis e valores padrao seguros: `gpu_nome: str = ""`, `gpu_fabricante: str = ""`, `vram_total_mb: int = 0`, `vram_livre_mb: int = 0`, `vram_estimada: bool = False`, `pode_usar_gpu: bool = False`, `motivo_gpu: str = "diag_gpu_nao_detectada"`.
 - Injetar consulta opcional ao `DetectorHardwareGPU` em `analisar_arquivo()` (sem quebrar testes unitarios existentes baseados em `PerfilHardwareMidia` puro).
 - Atualizar `decidir_modelo_perfil(perfil)` para priorizar modelos que caibam em offload completo na VRAM quando `perfil.pode_usar_gpu` for verdadeiro, mantendo a arvore atual para RAM/CPU.
@@ -80,12 +80,12 @@ flowchart TD
 ### 2. Repositorio de Runtime GPU e Extracao Streaming de Pesos `.bin` (`tradutor/transcritores/`)
 
 #### [NEW] `tradutor/transcritores/repositorio_runtime_gpu.py`
-- Classe `RepositorioRuntimeGpu` (~170 linhas) separada de [RepositorioModelosWhisper](../tradutor/transcritores/repositorio_modelos.py) para manter coesao abaixo de 200 linhas (`perfil_caio §1`):
+- Classe `RepositorioRuntimeGpu` (~170 linhas) separada de RepositorioModelosWhisper para manter coesao abaixo de 200 linhas (`perfil_caio §1`):
   - Catalogo `CATALOGO_RUNTIMES` com metadados de destino (`bin/gpu-vulkan/` para `whisper-cli.exe` + `ggml-vulkan.dll`; suporte a deteccao opcional em `bin/gpu-cuda/`), URL oficial de release e hash `SHA-256` esperado.
   - Metodo `resolver_executavel_gpu(backend: str = "auto") -> tuple[str, str] | None` priorizando `vulkan` (ou `cuda` quando configurado e presente).
   - Metodo `baixar_runtime_gpu(backend: str = "vulkan", progresso_cb=None, cancelado_cb=None) -> str` utilizando `httpx.stream("GET", ..., follow_redirects=True)` (padrao da `v2.11.0`), gravacao atomica `.zip.part` -> `os.replace`, verificacao obrigatoria `SHA-256`, protecao contra *Zip Slip* (`os.path.commonpath`) na descompactacao e limpeza segura em caso de cancelamento ou falha.
 
-#### [MODIFY] [tradutor/transcritores/repositorio_modelos.py](../tradutor/transcritores/repositorio_modelos.py)
+#### [MODIFY] tradutor/transcritores/repositorio_modelos.py
 - Adicionar `caminho_peso_ggml(id_modelo: str) -> str | None` verificando `bin/ggml-<modelo>.bin`.
 - Adicionar `garantir_arquivo_modelo_ggml(id_modelo: str, progresso_cb=None, cancelado_cb=None) -> str`:
   - Se `bin/ggml-<modelo>.bin` ja existir e for valido (`> 1 MB`), retorna seu caminho absoluto.
@@ -108,26 +108,26 @@ flowchart TD
     - Se `aceleracao in ("auto", "gpu")`, consulta `DetectorHardwareGPU`, valida `cabe_na_vram(id_modelo, info_gpu)` e verifica disponibilidade de `MotorWhisperCpp` + peso `ggml-*.bin` (extraindo automaticamente de `whisper-*.exe` se ja existir em disco).
     - Caso todos os pre-requisitos de GPU estejam satisfeitos, encapsula `MotorWhisperCpp` (primario) e `MotorWhisperfile` (fallback CPU automatico) em `TranscritorResiliente`: se `MotorWhisperCpp` lancar `ExcecaoErroRuntimeGpu` durante a execucao, registra aviso claro via `log_cb` e executa `MotorWhisperfile` sem abortar o lote (mantendo cancelamentos do usuario propagados imediatamente).
 
-#### [MODIFY] [tradutor/transcritores/__init__.py](../tradutor/transcritores/__init__.py)
+#### [MODIFY] tradutor/transcritores/__init__.py
 - Exportar `InfoGPU`, `DetectorHardwareGPU`, `RepositorioRuntimeGpu`, `MotorWhisperCpp`, `ExcecaoErroRuntimeGpu`, `TranscritorResiliente` e `FabricaTranscritores`.
-- Manter [tradutor/transcritores/whisperfile.py](../tradutor/transcritores/whisperfile.py) focado exclusivamente no adaptador CPU portatil (`MotorWhisperfile`), preservando 100% da API publica e testes existentes.
+- Manter tradutor/transcritores/whisperfile.py focado exclusivamente no adaptador CPU portatil (`MotorWhisperfile`), preservando 100% da API publica e testes existentes.
 
 ---
 
 ### 4. Integracao com Contratos, Preferencias, Estrategia MKV e CLI
 
-#### [MODIFY] [tradutor/config_usuario.py](../tradutor/config_usuario.py)
+#### [MODIFY] tradutor/config_usuario.py
 - Adicionar `"aceleracao_whisper": "auto"` (`"auto"`, `"gpu"`, `"cpu"`) e `"backend_gpu_whisper": "auto"` (`"auto"`, `"vulkan"`, `"cuda"`) em `PreferenciasUsuario.PADRAO`.
 
-#### [MODIFY] [tradutor/contratos.py](../tradutor/contratos.py)
+#### [MODIFY] tradutor/contratos.py
 - Estender `ConfiguracaoPipeline` (mantendo valores padrao retrocompativeis) com:
   - `aceleracao_whisper: str = "auto"`
   - `baixar_runtime_gpu: bool = False`
 
-#### [MODIFY] [tradutor/estrategias/processador_mkv.py](../tradutor/estrategias/processador_mkv.py)
+#### [MODIFY] tradutor/estrategias/processador_mkv.py
 - Atualizar `_transcrever_audio_mkv` para instanciar o motor via `FabricaTranscritores.criar(...)`, lendo `aceleracao_whisper` de `self.config` quando presente ou de `PreferenciasUsuario.obter("aceleracao_whisper", "auto")`, e registrando no log qual backend foi selecionado (`GPU Vulkan`, `GPU CUDA` ou `CPU Whisperfile` com motivo em caso de fallback).
 
-#### [MODIFY] [tradutor/cli.py](../tradutor/cli.py)
+#### [MODIFY] tradutor/cli.py
 - Adicionar flags opcionais ao parser headless:
   - `--whisper-device` (`choices=["auto", "gpu", "cpu"]`, default `"auto"`): controla `ConfiguracaoPipeline.aceleracao_whisper` sem mutar `preferencias.json`.
   - `--download-gpu-runtime` (`action="store_true"`): autoriza explicitamente em execucoes automatizadas o download verificado por SHA-256 do runtime Vulkan quando o hardware suportar offload e o runtime ainda nao estiver em `bin/`.
@@ -144,14 +144,14 @@ flowchart TD
 - Componente CustomTkinter compacto (~150 linhas) utilizando tokens de `CORES` (`tradutor/ui/tema.py`):
   - Exibe GPU detectada, VRAM livre, selecao de modo (`Automatico`, `Forcar GPU`, `Somente CPU`) e botao inline de download sob demanda do runtime Vulkan (~15-25 MB) com barra de progresso quando a GPU for compativel e o runtime ainda nao existir em `bin/`.
 
-#### [MODIFY] [tradutor/ui/modal_whisper.py](../tradutor/ui/modal_whisper.py) e [tradutor/ui/config/aba_geral.py](../tradutor/ui/config/aba_geral.py)
+#### [MODIFY] tradutor/ui/modal_whisper.py e tradutor/ui/config/aba_geral.py
 - Integrar `PainelGpuWhisper` ao `PainelSeletorWhisper`, atualizando o diagnostico de `Analisar Video` com os dados de GPU/VRAM do `DiagnosticoAudioWhisper` sem inflar `modal_whisper.py`.
 
-#### [MODIFY] `tradutor/locales/` ([pt-br.json](../tradutor/locales/pt-br.json), [en.json](../tradutor/locales/en.json), [es.json](../tradutor/locales/es.json), [ja.json](../tradutor/locales/ja.json), [zh-cn.json](../tradutor/locales/zh-cn.json))
+#### [MODIFY] `tradutor/locales/` (pt-br.json, en.json, es.json, ja.json, zh-cn.json)
 - Adicionar chaves localizadas nos **5 idiomas** (mantendo paridade estrita de chaves/placeholders `{0}` e zero emojis decorativos) para:
   - Resumo de GPU/VRAM no diagnostico, selecao de aceleracao (`Auto` / `GPU` / `CPU`), status do runtime Vulkan e progresso/erros do download verificado.
 
-#### [NEW] `.github/workflows/runtime-gpu.yml` e [MODIFY] [tradutor/versao.py](../tradutor/versao.py)
+#### [NEW] `.github/workflows/runtime-gpu.yml` e [MODIFY] tradutor/versao.py
 - Criar workflow reproduzivel no GitHub Actions para compilar `whisper-cli.exe` + `ggml-vulkan.dll` (`whisper.cpp` com `-DGGML_VULKAN=ON` em `windows-latest`), gerar `SHA256SUMS.txt` e publicar o pacote `whisper-vulkan-win-x64.zip` como asset da release do projeto.
 - Atualizar `InfoVersao.NUMERO` para `"2.12.0"` somente na etapa final de entrega da versao, junto ao `CHANGELOG.md`.
 

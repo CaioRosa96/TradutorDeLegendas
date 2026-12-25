@@ -1,142 +1,148 @@
 # Tradutor de Legendas
 
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/CaioRosa96/TradutorDeLegendas/tests.yml?style=flat-square&label=Testes%20CI)
-![Python](https://img.shields.io/badge/Python-3.11%2B-blue?style=flat-square)
+![.NET 9](https://img.shields.io/badge/.NET-9%20%7C%20C%23%2013-512BD4?style=flat-square)
+![Avalonia UI](https://img.shields.io/badge/UI-Avalonia%2011-0D6EFD?style=flat-square)
 ![Licença](https://img.shields.io/badge/Licen%C3%A7a-MIT-green?style=flat-square)
 
-O **Tradutor de Legendas** é uma ferramenta de automação para extração, transcrição opcional de áudio via IA local, tradução e multiplexação de legendas em arquivos de vídeo (`.mkv`, `.mp4`, `.webm`, `.avi` e `.wmv`), bem como legendas avulsas nos formatos SRT, ASS e TXT. O sistema emprega processamento assíncrono para garantir alto desempenho, acompanhado por tolerância a falhas, cache persistente local em dois níveis e proteção de contexto via glossário dinâmico.
+O **Tradutor de Legendas** é uma ferramenta desktop e CLI desenvolvida em **C# 13 / .NET 9** para automação do ciclo completo de extração, transcrição opcional de áudio via IA local, tradução concorrente e multiplexação de legendas em vídeos (`.mkv`, `.mp4`, `.webm`, `.avi` e `.wmv`), bem como legendas avulsas (`.srt`, `.ass`, `.ssa`, `.txt`). O sistema combina **Avalonia UI** (executável Single-File) com uma CLI compilada em **Native AOT**, cache persistente SQLite WAL em dois níveis, tolerância a falhas e proteção anti-alucinação via glossários dinâmicos.
 
 ---
 
 ## Uso Rápido (Instalador e Versão Portátil para Windows)
 
-Se você deseja utilizar o aplicativo sem instalar Python ou configurar ambiente de desenvolvimento:
+Não é necessário instalar o SDK do .NET para usar o aplicativo:
 
-1. Acesse a página de [**Releases**](https://github.com/CaioRosa96/TradutorDeLegendas/releases/latest) e escolha uma das opções:
-   - **Instalador Windows (Recomendado):** baixe e execute **`TradutorLegendas-v*-Setup.exe`** (instala por usuário em `%LocalAppData%\Programs\TradutorLegendas`, sem exigir privilégios de administrador, preservando `.env`, `preferencias.json`, `cache_traducoes.db*`, `glossarios/` e `bin/` em atualizações).
-   - **Versão Portátil (`--onedir`):** baixe e extraia **`TradutorLegendas-v*-win64.zip`** (ou `TradutorLegendas_Classico-v*-win64.zip`) em uma pasta com permissão de escrita e execute `TradutorLegendas.exe`.
-2. Arraste seus vídeos (`.mkv`, `.mp4`, `.webm`, `.avi`, `.wmv`) ou legendas (`.srt`, `.ass`, `.txt`) para a janela, escolha o idioma de destino e clique em **Iniciar Tradução**.
+1. Acesse a página de [**Releases**](https://github.com/CaioRosa96/TradutorDeLegendas/releases/latest) e escolha uma opção:
+   - **Instalador Windows (Recomendado):** baixe e execute **`TradutorLegendas-v*-Setup.exe`**. Instala por usuário em `%LocalAppData%\Programs\TradutorLegendas` sem exigir privilégios de administrador e preserva `.env`, `preferencias.json`, `cache_traducoes.db*`, `glossario.txt`, `glossarios/` e `bin/` em atualizações (removendo automaticamente pastas `_internal/` herdadas da `v2.x`).
+   - **Versão Portátil:** baixe e extraia **`TradutorLegendas-v*-win64.zip`** em uma pasta com permissão de escrita e execute `TradutorLegendas.exe` (interface gráfica) ou `TradutorLegendas.Cli.exe` (linha de comando Native AOT).
+2. Arraste seus vídeos ou legendas para a janela, escolha o idioma de destino e clique em **Iniciar Tradução**.
 
 > [!WARNING]
 > **Aviso do Windows SmartScreen ("O Windows protegeu o computador"):**
-> Como este é um projeto independente de código aberto e o executável não possui um certificado comercial pago (EV Code Signing), o Windows pode exibir um alerta na primeira execução.
-> Para prosseguir normalmente, clique em **Mais informações** e, em seguida, no botão **Executar assim mesmo**. Você também pode validar a integridade do binário conferindo o hash no arquivo `SHA256SUMS.txt` anexado à Release ou executar diretamente a partir do código-fonte via `iniciar.bat`.
+> Como este é um projeto independente de código aberto sem certificado pago de assinatura digital (EV Code Signing), o Windows pode exibir um alerta na primeira execução.
+> Para prosseguir, clique em **Mais informações** e depois em **Executar assim mesmo**. Você pode conferir a integridade dos binários no arquivo `SHA256SUMS.txt` publicado junto à Release.
 
 ---
 
 ## Funcionalidades Principais
 
-- **Tradução em Lote Concorrente:** Utiliza `asyncio` e `ThreadPoolExecutor` com isolamento de cliente por thread (`threading.local`) para particionar e traduzir legendas em paralelo, respeitando a cadência da API.
-- **Cache Local Inteligente em Dois Níveis (SQLite WAL):** Sistema `CacheTraducoes` que armazena assinaturas SHA-256 tanto de blocos inteiros quanto de linhas individuais (`get` e `get_many` fatiado). Reaproveita instantaneamente falas repetidas (como aberturas e encerramentos entre episódios) mesmo quando o restante do bloco muda.
-- **Escudo Anti-Alucinação (Tokenização Isolada):** Substitui nomes próprios, siglas com pontuação e tags de formatação ASS/HTML por tokens protegidos antes do envio ao motor de tradução e restaura os valores originais após a resposta.
-- **Dicionários Específicos e Integração AniList:** Suporta glossários customizados por obra na pasta `glossarios/` e extração automática de personagens via GraphQL (`auto_alimentar`).
-- **Transcrição Opcional de Áudio com Diagnóstico Acústico (Mozilla Whisperfile):** Vídeos que não possuem legendas embutidas podem ter o áudio extraído, filtrado na faixa de voz humana (WAV PCM 16 kHz mono) e transcrito localmente para `.srt` antes de seguir para a tradução. Inclui recomendador automático de modelo (`RecomendadorModeloWhisper`) baseado em duração, acústica e RAM livre, além de catálogo com download sob demanda (`tiny`, `small`, `medium` e `large-v3`).
-- **Suporte Multi-Contêiner de Vídeo (`.mkv`, `.mp4`, `.webm`, `.avi`, `.wmv`):** Extrai trilhas de legenda ou áudio via MKVToolNix e FFmpeg, traduz preservando estilizações e permite escolher entre converter sem perda de qualidade (`stream copy`) para `.mkv` (preservando estilos `.ass`) ou manter o formato original do arquivo (`mov_text` para MP4, `webvtt` para WebM ou `.srt` externo para AVI/WMV).
-- **Detecção e Mapeamento Localizado de Idiomas:** Varre faixas disponíveis em contêineres de vídeo e mapeia códigos ISO-639-2 para códigos ISO-639-1 com abreviações nativas localizadas nos 5 idiomas da interface (`pt-br`, `en`, `es`, `ja`, `zh-cn`).
+- **Tradução Concorrente e Multi-Provedor Plugável:** Suporta Google Translate como padrão gratuito sem chave, além de adaptadores opcionais para **DeepL**, **Google Gemini** e endpoints compatíveis com **OpenAI** (Ollama, LM Studio, vLLM) configurados exclusivamente via variáveis de ambiente ou arquivo `.env`.
+- **Cache Local Inteligente em Dois Níveis (SQLite WAL):** Armazena assinaturas SHA-256 de blocos inteiros e de linhas individuais (`PRAGMA user_version = 1`), 100% retrocompatível com bancos `cache_traducoes.db` da série `v2.x`.
+- **Escudo Anti-Alucinação (`EscudoGlossario`):** Substitui nomes próprios, siglas com pontuação e tags ASS/HTML por tokens `TKGLOSS{n}T` antes do envio ao motor de tradução e restaura os originais após a resposta, com glossários específicos por obra em `glossarios/` e extração via API GraphQL do AniList.
+- **Codecs Nativos de Legendas:** Leitura e gravação nativas de `.ass`/`.ssa`, `.srt`, MicroDVD, MPL2 e `.tmp` com paridade validada por *Golden Tests*.
+- **Transcrição Opcional de Áudio com Aceleração GPU (Whisperfile / `whisper.cpp`):** Detecção multi-fabricante de GPU e VRAM dedicada 64-bit via **DXGI/Vulkan nativo** (sem WMI), recomendador automático de modelo (`tiny`, `small`, `medium`, `large-v3`), download sob demanda de modelos e runtime Vulkan (`whisper-vulkan-win-x64.zip`) com fallback automático GPU -> CPU.
+- **Suporte Multi-Contêiner e Isolamento via Windows Job Objects:** Extração e remultiplexação sem perda via `MKVToolNix` e `FFmpeg` (Mera Agregação), com encerramento garantido de subprocessos filhos em cancelamentos.
+- **Auto-Update Seguro (`SHA-256`):** Verifica GitHub Releases, valida `SHA256SUMS.txt` em tempo constante, aplica proteção contra *ZipSlip* e realiza atualização *in-place* com backup `.bak` e rollback automático.
+- **Interface Multilíngue e Temas WCAG:** 5 idiomas (`pt-br`, `en`, `es`, `ja`, `zh-cn`) e 4 temas (incluindo alto contraste e modo fósforo verde).
 
 ---
 
-## Tolerância a Falhas e Resiliência
+## Uso via Linha de Comando (`TradutorLegendas.Cli.exe`)
 
-- **Circuit Breaker (Disjuntor de Rede Compartilhado):** O motor de tradução monitora falhas consecutivas da API sob lock de granularidade fina e compartilha o estado do disjuntor ao longo de toda a fila de arquivos no `OrquestradorTraducoes`.
-- **Fallback Sequencial Resiliente:** Se a tradução em lote apresentar discrepância na contagem de linhas retornadas, o sistema comuta automaticamente para tradução individual item a item com consulta ao cache.
-- **Auditoria Estruturada de Logs com Rotação e Teto de Disco:** Toda a operação do sistema é gravada em arquivos diários na pasta `logs/` (com fallback automático para `%LOCALAPPDATA%` quando executado em diretórios protegidos), retenção automática dos últimos 7 dias, teto de 20 MB por arquivo diário, cabeçalho de diagnóstico real do Windows 10/11 e captura global de exceções não tratadas (`sys.excepthook` / `threading.excepthook`).
+O binário Native AOT `TradutorLegendas.Cli.exe` oferece inicialização instantânea para automação e integrações externas (também acessível via delegação transparente por `TradutorLegendas.exe --check` / `--headless`):
 
----
+```powershell
+# Autodiagnóstico de ambiente (MKVToolNix, FFmpeg, GPU/VRAM, permissões e SQLite WAL)
+.\TradutorLegendas.Cli.exe --check --json
 
-## Arquitetura (Padrão MVC, Strategy e Ports)
+# Tradução headless de vídeo ou legenda avulsa com saída estruturada JSON
+.\TradutorLegendas.Cli.exe --headless -i "episodio_01.mkv" --dest pt --json
 
-O projeto é estruturado segundo os princípios de separação de responsabilidades (MVC e Design Patterns):
+# Forçar transcrição Whisper com aceleração GPU automática e provedor alternativo
+.\TradutorLegendas.Cli.exe --headless -i "video.mp4" --dest pt --enable-whisper --whisper-device auto --provider gemini
 
-- **View (`tradutor/interface.py` e `tradutor/ui/`):** Interface gráfica inspirada no layout moderno do LosslessCut (painel lateral de parâmetros, fila em grade tabular densa de 30px por arquivo, seletor de 4 temas com conformidade WCAG, modal de configurações e console de logs retrátil). A versão clássica permanece preservada em `tradutor/interface_classica.py`.
-- **Controller (`tradutor/controlador.py`):** Camada mediadora que processa comandos do usuário e sincroniza eventos entre a interface e as regras de negócio.
-- **Model / Orquestrador (`tradutor/orquestrador.py`):** Gerenciador de pipeline que coordena o fluxo em lote de forma desacoplada da interface gráfica.
-- **Estratégias (`tradutor/estrategias/`):** Aplicação do Strategy e Template Method via `FabricaProcessadores`, delegando a lógica especializada para `ProcessadorMkv` ou `ProcessadorSrt`.
-- **Serviço de Tradução (`tradutor/servico_traducao.py` e `tradutor/tradutores/`):** Motor assíncrono que abstrai provedores plugáveis através da interface `ITradutor` (`MotorTraducaoGoogle` sobre `httpx` moderno como padrão gratuito, além de adaptadores opcionais para DeepL, Gemini e endpoints compatíveis com OpenAI via variáveis de ambiente/`.env`).
-- **Transcritores (`tradutor/transcritores/`):** Módulo opt-in desacoplado sob o contrato `ITranscritor` com implementação `MotorWhisperfile` e diagnóstico acústico/hardware em `RecomendadorModeloWhisper`.
-- **Manipulação de Mídia (`tradutor/manipulador_midia.py`):** Porta `ManipuladorMidiaPort` desacoplada com adaptadores para `mkvmerge`, `mkvextract` e `ffmpeg`.
-- **Interface de Linha de Comando Headless (`tradutor/cli.py` e `tradutor/diagnostico_sistema.py`):** Execução sem GUI via `--headless` e autodiagnóstico de ambiente via `--check` (validando MKVToolNix, FFmpeg, GPU/VRAM, permissões e schema SQLite sem exigir `--input`), com saídas em JSON (`--json` / `--json-output`), controle de transcrição (`--force-whisper`, `--enable-whisper`) e códigos de saída padronizados.
-- **Tradução de Textos Extensos (`tradutor/servico_textos_extensos.py`):** Particionamento hierárquico com orçamento dinâmico de caracteres e recomposição determinística.
+# Alimentar glossário interativamente via AniList
+.\TradutorLegendas.Cli.exe --feed-glossary
+```
 
 ---
 
-## Instalação e Execução
+## Arquitetura da Solução (`TradutorLegendas.sln`)
+
+O projeto adota **Arquitetura Hexagonal (Ports & Adapters)** com separação estrita de responsabilidades entre 8 projetos de produção e 3 projetos de testes:
+
+| Projeto | Camada / Responsabilidade |
+| :--- | :--- |
+| `src/Tdl.Domain` | Núcleo puro sem dependências externas: contratos imutáveis, portas (`Ports.cs`), `EscudoGlossario`, `Idiomas`, `DocumentoLegenda`, `ParticionadorTexto`, `ArvoreRecomendacaoWhisper` e `InfoVersao`. |
+| `src/Tdl.Application` | Casos de uso e orquestração: `OrquestradorTraducoes`, estratégias `ProcessadorVideo` / `ProcessadorLegendaAvulsa`, `ServicoTraducao`, `TradutorTextosExtensos`, `TranscritorResiliente` e `ServicoDiagnosticoSistema`. |
+| `src/Tdl.Adapters.Persistence` | Persistência local: `RepositorioCacheSqlite` (WAL + `user_version = 1`), `PreferenciasUsuarioRepository` e `CarregadorGlossarioDisco`. |
+| `src/Tdl.Adapters.Translation` | Provedores HTTP (`Google`, `DeepL`, `Gemini`, `OpenAI-compat`), `DisjuntorRede`, `ConfiguracaoAmbienteSegura` (`.env`) e cliente AniList GraphQL com serialização source-generated (`TranslationJsonContext`). |
+| `src/Tdl.Adapters.Media` | Adaptadores externos sob `WindowsJobObjectGuard`: `AdaptadorMkvToolNixFfmpeg`, codecs de legendas (`ASS/SSA`, `SRT`, `TMP`, `MicroDVD/MPL2`), `DxgiGpuProbe`, `DetectorHardwareGpu`, `MotorWhisperCpp`, `MotorWhisperfile` e `InstaladorDependenciasWinget`. |
+| `src/Tdl.Presentation` | Camada Zero-GUI (sem dependência de Avalonia): `ControladorApp`, `GerenciadorFila`, Presenters (`Dependencias`, `Grimorio`, `Tema`, `WhisperGpu`), `ServicoI18n` (`Locales/*.json`), `CatalogoTemas`, `LoggerRotativo` e auto-updater (`VerificadorAtualizacao`, `AplicadorAtualizacaoDiretorio`). |
+| `src/Tdl.Cli` | Executável `TradutorLegendas.Cli.exe` compilado com **Native AOT** (`PublishAot=true`, `TdlCliJsonContext`). |
+| `src/Tdl.Desktop` | Interface desktop `TradutorLegendas.exe` em **Avalonia UI 11.2.5** (Single-File Self-Contained), views, modais, `ThemeManager`, `SintetizadorSomWav` e fast-path CLI. |
+
+---
+
+## Desenvolvimento, Build e Empacotamento
 
 ### Pré-requisitos
-- Python 3.11 a 3.13+ (caso execute pelo código-fonte; matriz testada no CI em Python 3.11, 3.12 e 3.13).
-- *(Opcional para motores alternativos)* Crie um arquivo `.env` a partir de [`.env.example`](.env.example) caso deseje usar DeepL, Gemini ou OpenAI/Ollama/LM Studio; o motor padrão Google Translate funciona sem chaves.
-- MKVToolNix e FFmpeg (necessários apenas para processamento de contêineres de vídeo; legendas `.srt`/`.ass`/`.txt` avulsas não exigem ferramentas externas):
-  - **Opção 1 (Assistente Integrado na Interface):** Caso os binários não sejam encontrados na pasta local (`mkvtoolnix/` ou `bin/`) nem na pasta padrão (`C:\Program Files\MKVToolNix`), o aplicativo exibe automaticamente uma janela de escolha permitindo **baixá-los sob demanda** ou **selecionar outra pasta** do computador onde já estejam instalados.
-  - **Opção 2 (Script `iniciar.bat`):** Detecta a instalação padrão no sistema ou instala automaticamente via `winget`.
-- *(Opcional)* Mozilla Whisperfile para transcrição de vídeos sem legenda:
-  - O próprio aplicativo oferece catálogo integrado nas Configurações e no modal de confirmação para baixar sob demanda os modelos `tiny`, `small`, `medium` ou `large-v3` diretamente para a pasta `bin/`.
+- **.NET 9 SDK** (`9.0.x`).
+- **Visual Studio Build Tools com C++** (carga de trabalho *"Desenvolvimento para desktop com C++"*) — necessário apenas para publicar `TradutorLegendas.Cli.exe` em **Native AOT**.
+- *(Opcional)* **Inno Setup 6 (`ISCC.exe`)** — necessário apenas para compilar o instalador `TradutorLegendas-v*-Setup.exe`.
+- *(Opcional para vídeos)* **MKVToolNix** e **FFmpeg** na pasta local (`mkvtoolnix/`), em `%ProgramFiles%\MKVToolNix` ou configurados no assistente interno da interface.
+- *(Opcional para provedores alternativos)* Crie um arquivo `.env` a partir de [`.env.example`](.env.example).
 
-### Execução Rápida (Windows)
-Dê um duplo clique no arquivo **`iniciar.bat`**. O script configura automaticamente o ambiente virtual (`venv/`), valida as dependências com verificação SSL e inicia a aplicação.
+### Comandos Principais (PowerShell)
 
-### Execução Manual
-```bash
-# Clone o repositório
-git clone https://github.com/CaioRosa96/TradutorDeLegendas.git
+```powershell
+# Restaurar e compilar a solução completa com avisos tratados como erro
+dotnet restore TradutorLegendas.sln
+dotnet build TradutorLegendas.sln -c Release -m:1 -warnaserror
 
-# Crie e ative o ambiente virtual
-python -m venv venv
-.\venv\Scripts\activate
+# Executar os 95 testes automatizados (Domínio, Aplicação, Integração, Golden Tests e Avalonia Headless)
+$env:DOTNET_ROLL_FORWARD = "Major"
+dotnet test TradutorLegendas.sln -c Release --no-build -m:1
 
-# Instale as dependências
-pip install -r requirements.txt
+# Executar a interface gráfica em modo desenvolvimento
+dotnet run --project src/Tdl.Desktop/Tdl.Desktop.csproj -c Release
 
-# Inicie a aplicação
-python TradutorLegendas26.py
+# Gerar pacote portátil (.zip), instalador Inno Setup (.exe) e SHA256SUMS.txt
+pwsh -NoProfile -ExecutionPolicy Bypass -File packaging/build.ps1 -ComInstalador
+```
+
+### Estrutura de Diretórios
+
+```text
+TradutorLegendas.sln
+Directory.Build.props
+src/
+  Tdl.Domain/                  # Núcleo puro, portas e regras de domínio
+  Tdl.Application/             # Orquestração, estratégias e diagnóstico --check
+  Tdl.Adapters.Persistence/    # SQLite WAL, preferências e glossários em disco
+  Tdl.Adapters.Translation/    # Motores de tradução, disjuntor e AniList
+  Tdl.Adapters.Media/          # MKVToolNix/FFmpeg, codecs, DXGI/GPU e Whisper
+  Tdl.Presentation/            # Presenters Zero-GUI, i18n, temas, logs e updater
+  Tdl.Cli/                     # Executável CLI Native AOT
+  Tdl.Desktop/                 # Interface Avalonia UI Single-File
+tests/
+  Tdl.Domain.Tests/            # Testes de domínio e Golden Tests do escudo
+  Tdl.Application.Tests/       # Testes de casos de uso e Presenters Zero-GUI
+  Tdl.Integration.Tests/       # SQLite, mídia, CLI JSON, codecs e Avalonia Headless
+  GoldenData/                  # Vetores Golden Master (cache, glossário, CLI, legendas)
+packaging/
+  build.ps1                    # Automação de publicação, ZIP, Inno Setup e SHA256SUMS
+  generate-release-notes.ps1   # Extrator de notas da Release a partir do CHANGELOG.md
+  tradutor_setup.iss           # Script do instalador Windows Inno Setup 6
+docs/
+  INDICE.md                    # Índice de documentação viva e histórico arquivado
 ```
 
 ---
 
-## Suíte de Testes e Qualidade
+## Documentação e Histórico
 
-O repositório possui cobertura de **441 testes unitários automatizados** com pytest, além de integração contínua (CI) em matriz Python 3.11–3.13 e publicação automatizada de Releases (`--onedir` + Inno Setup 6 + `SHA256SUMS.txt` multi-artefato) via GitHub Actions.
-
-### Testes Unitários
-Os testes rodam de forma 100% offline, utilizando diretórios temporários e injeção de mocks:
-```bash
-pytest tests/unit/ -v
-```
-Você também pode rodar os testes diretamente pelo script auxiliar **`testar.bat`**.
-
-**Cobertura dos testes:**
-- `test_contratos_escudo.py`: Imutabilidade de Value Objects (`LinhaProtegida`, `ConfiguracaoPipeline`), porta `InteracaoUsuarioPort` e Golden Master SHA-256.
-- `test_glossario.py` e `test_glossario_port.py`: Tokenização reversível em regex combinada única, preservação de tags ASS/HTML, siglas com pontuação (`U.A.`) e porta `BuscadorEntidadesPort`.
-- `test_disjuntor_google.py`: Concorrência do Circuit Breaker, sonda Half-Open segura, jitter no backoff e isolamento `threading.local`.
-- `test_cache.py`: Operações SQLite WAL sob concorrência de 20 threads, `get_many` fatiado e `put_many` atômico.
-- `test_servico_traducao.py`: Simulação assíncrona da API, cache em dois níveis e fallback sequencial.
-- `test_servico_textos_extensos.py`: Particionamento hierárquico com orçamento de caracteres, fallback recursivo e persistência em lote via `put_many`.
-- `test_transcritor_whisper.py` e `test_repositorio_whisper.py`: Resolução de binário Whisperfile, catálogo de modelos com download atômico, conversão FFmpeg WAV 16 kHz e fallback MKV.
-- `test_manipulador_midia.py`: Contrato hexagonal `ManipuladorMidiaPort`, adaptador `AdaptadorMkvToolNixFFmpeg` e `FakeManipuladorMidia` determinístico.
-- `test_cli.py`: Interface de linha de comando headless (`--headless`), saída JSON (`--json`), `--force-whisper` sem mutação em disco e códigos de saída.
-- `test_alimentar_glossario.py`: Sanitização de nomes de arquivo e integração mockada com a API AniList.
-- `test_tema.py`, `test_config_e_modais.py` e `test_gerenciador_fila.py`: Contraste matemático WCAG 2.x nos 4 temas, contrato de paridade de chaves e placeholders `{n}` nos 5 idiomas de i18n, modais e fila pura desacoplada da UI.
-- `test_logger_atualizador_som.py`: Logger resiliente (retenção de 7 dias, teto de 20 MB e fallback `%LOCALAPPDATA%`), verificador semântico de atualizações (`VerificadorAtualizacao`) e síntese de áudio WAV PCM em memória (`gerar_wav_acorde_conclusao`).
-- `test_instalador_dependencias.py`: Prioridade de pasta customizada do usuário fora das pastas padrão, validação de diretórios, instalação sob demanda via `winget` e solicitação contextual do MKVToolNix.
-- `test_idiomas.py`: Conversão bidirecional entre códigos ISO-639-2 e códigos do Google Translate.
-- `test_versao.py` e `test_ponto_entrada.py`: Contrato SSOT de versão (`InfoVersao`) e ordem de inicialização dos pontos de entrada.
-- `test_refatoracao_v210.py`: Helpers decompostos de `ServicoTraducao`, funções puras de `cli.py`, submódulos de `tradutor/midia/` e alvo `--alvo cli` em `packaging/build.py`.
-- `test_provedores_traducao.py`: `DisjuntorRede`, leitura/sanitização de `.env`, adaptadores offline (`Google`, `DeepL`, `Gemini`, `OpenAI-compat`) via `httpx.MockTransport`, `FabricaTradutores`, isolamento de cache por provedor e flags `--provider`/`--model` na CLI.
-- `test_presenters_ui.py` e `test_arquitetura_ast.py`: Presenters Zero-GUI (`DependenciasPresenter`, `TemaPresenter`, `GrimorioPresenter`, `WhisperGpuPresenter`) e Fitness Functions AST proibindo `subprocess` na UI e toolkits gráficos no núcleo/presenters.
-- `test_packaging_inno.py` e `test_atualizador_onedir.py`: Empacotamento `--onedir` com `LICENSES/`, Inno Setup 6 (`PrivilegesRequired=lowest`), `SHA256SUMS.txt` multi-artefato e auto-update `SHA-256` com backup `.bak`, rollback automático e preservação de dados do usuário.
-- `test_boost_regressoes.py`: Suíte consolidada de regressões de concorrência, contratos imutáveis, cancelamento, CLI headless e integridade do pipeline.
-
-### Teste E2E (End-to-End)
-Validação de pipelines completos de lote em ambiente controlado:
-```bash
-python tests/e2e/test_srt_lote.py
-```
+- [Histórico de Versões (CHANGELOG.md)](CHANGELOG.md)
+- [Índice de Documentação e Histórico Técnico (docs/INDICE.md)](docs/INDICE.md)
 
 ---
 
 ## Licença e Avisos de Terceiros
 
-- **Código-Fonte do Projeto:** Licenciado sob os termos da **Licença MIT**. Consulte o arquivo [LICENSE](LICENSE) para o texto integral.
-- **Ferramentas Externas e Componentes de Terceiros:**
-  - **MKVToolNix (`mkvmerge` / `mkvextract`):** Licenciado sob **GPLv2** (Copyright Moritz Bunkus). Por conformidade estrita com a licença **MIT** deste repositório, os executáveis distribuídos nas Releases **não embutem binários GPLv2**: o aplicativo invoca a instalação já presente no computador do usuário (na pasta local, pasta padrão ou pasta customizada) ou oferece o download sob demanda mediante confirmação explícita. Código-fonte oficial do MKVToolNix em https://mkvtoolnix.download/source.html e https://gitlab.com/mbunkus/mkvtoolnix.
-  - **Mozilla Whisperfile / Llamafile:** Baixado sob demanda diretamente da Mozilla no Hugging Face, licenciado sob **Apache 2.0** (Llamafile) e **MIT** (`whisper.cpp` / OpenAI Whisper).
-  - Para a relação completa de avisos legais, licenças e links de código-fonte de terceiros, consulte o arquivo [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Código-Fonte do Projeto:** Licenciado sob a **Licença MIT** ([LICENSE](LICENSE)).
+- **Ferramentas Externas e Componentes Empacotados:**
+  - **MKVToolNix** (`GPLv2`) e **FFmpeg** (`LGPLv2.1+` / `GPLv2+`): nunca embutidos nas Releases; acionados exclusivamente como processos externos independentes (Mera Agregação).
+  - **Mozilla Whisperfile / `whisper.cpp`:** baixados sob demanda pelo usuário para `bin/` (`Apache 2.0` / `MIT`).
+  - **Componentes .NET 9 Empacotados:** Runtime `.NET 9` (`MIT`), `Avalonia UI` (`MIT`), `Microsoft.Data.Sqlite` (`MIT`) e `SQLitePCLRaw` (`Apache 2.0` / SQLite Domínio Público).
+  - Consulte a relação completa em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

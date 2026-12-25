@@ -4,6 +4,30 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [3.0.0] - 2026-12-25
+
+### Adicionado
+- **Migração integral (Strangler Fig) para C# 13 / .NET 9:** nova solução `TradutorLegendas.sln` com 8 projetos em `src/` (`Tdl.Domain`, `Tdl.Application`, `Tdl.Adapters.Persistence`, `Tdl.Adapters.Translation`, `Tdl.Adapters.Media`, `Tdl.Presentation`, `Tdl.Cli`, `Tdl.Desktop`) e 3 projetos de testes + `GoldenData` em `tests/`, compilando sob `-warnaserror` com `0` avisos.
+- **Interface Desktop em Avalonia UI 11.2.5 (`TradutorLegendas.exe` Single-File Self-Contained):** layout moderno utilitário com grade tabular densa, 4 temas com conformidade WCAG, 5 idiomas (`pt-br`, `en`, `es`, `ja`, `zh-cn`, 173 chaves), modais desacoplados com Presenters Zero-GUI, síntese de áudio WAV em memória (`SintetizadorSomWav`) e delegação fast-path transparente para a CLI quando acionado com flags de terminal (`--headless`, `--check`, `--feed-glossary`, `--input`).
+- **Executável Headless Native AOT (`TradutorLegendas.Cli.exe`):** compilação nativa sem reflexão dinâmica (`TdlCliJsonContext`), com paridade integral ao contrato de integração do Omnime / Batuta (`v1.9.0`), suportando `--headless`, `--check --json` (`schema_version == 1`), `--feed-glossary`, `--provider`, `--model`, `--whisper-device` e códigos de saída padronizados.
+- **Isolamento de subprocessos via Windows Job Objects (`WindowsJobObjectGuard`):** garante o encerramento automático e determinístico de processos filhos externos (`mkvmerge`, `mkvextract`, `ffmpeg`, `whisper-cli`) em cancelamentos ou término inesperado.
+- **Detecção nativa multi-fabricante de GPU/VRAM via DXGI/Vulkan sem WMI (`DxgiGpuProbe` e `DetectorHardwareGpu`):** consulta direta de VRAM dedicada 64-bit e disponibilidade Vulkan sem dependência de WMI nem limite de 4 GB.
+- **Codecs nativos de legendas (`AssSsaSubtitleCodec`, `SrtSubtitleCodec`, `TmpSubtitleCodec`, `MicroDvdAndMpl2Codecs`):** parsing e serialização nativos validados bit-a-bit por *Golden Tests* com paridade 1:1 em relação ao `pysubs2`.
+- **Suíte de 95 testes automatizados `.NET 9` (`xUnit` + `Avalonia.Headless.XUnit`):** inclui *Golden Tests* de escudo de glossário (`TKGLOSS{n}T`), hashes de cache SQLite, contratos CLI JSON e codecs de legenda.
+- **Empacotamento em PowerShell puro (`packaging/build.ps1` e `packaging/generate-release-notes.ps1`):** publica `TradutorLegendas.exe` (Single-File), `TradutorLegendas.Cli.exe` (Native AOT), pacote portátil `TradutorLegendas-v*-win64.zip`, instalador Inno Setup 6 (`TradutorLegendas-v*-Setup.exe`, `PrivilegesRequired=lowest`) e manifesto `SHA256SUMS.txt` multi-artefato com auditoria GPLv2 automatizada.
+
+### Modificado
+- **Preservação 100% *in-place* e Auto-Update `SHA-256` (`AplicadorAtualizacaoDiretorio`):** mantém integralmente `.env`, `preferencias.json`, `cache_traducoes.db*` (`PRAGMA user_version = 1` e hashes SHA-256 retrocompatíveis com a série `v2.x`), `glossario.txt`, `glossarios/` e `bin/` em atualizações, executando backup `.bak`, rollback automático em caso de falha e limpeza automática da pasta legada `_internal/` de instalações PyInstaller anteriores.
+- **Pipelines CI/CD exclusivos para `.NET 9` (`.github/workflows/tests.yml` e `.github/workflows/release.yml`):** removidos os jobs Python (`ruff`, `mypy`, `pytest`, PyInstaller) e consolidados build `-warnaserror`, testes xUnit, publicação Native AOT, smoke test `--check --json` e auditoria de release em PowerShell puro (mantendo intacta a compilação do runtime Vulkan em `runtime-gpu.yml`).
+- **Conformidade legal e i18n:** atualizados [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), `LICENSES/THIRD_PARTY_NOTICES.txt` e a chave `lbl_licenca` nos 5 locales para refletir `.NET 9`, `Avalonia UI`, `Microsoft.Data.Sqlite` e `SQLitePCLRaw`, preservando integralmente a política de Mera Agregação GPLv2/LGPL para `MKVToolNix`, `FFmpeg` e `Mozilla Whisperfile`.
+- **Fonte única da verdade de versão (`InfoVersao.Numero`):** atualizada para `"3.0.0"` em `src/Tdl.Domain/Versioning/InfoVersao.cs` e `Directory.Build.props`.
+
+### Removido
+- **Arquivamento do legado Python (`v2.14.0`):** removidos da árvore ativa os módulos `tradutor/`, entrypoints `TradutorLegendas26.py`, `TradutorLegendas26_Classico.py`, `alimentar_glossario.py`, metadados Python (`pyproject.toml`, `requirements*.txt`), scripts PyInstaller (`packaging/*.py`, `packaging/*.spec`), suítes `pytest` legadas e scripts `.bat` da era Python.
+- **Descontinuação da edição Clássica (`TradutorLegendas_Classico`):** consolidada a experiência em um único executável moderno em Avalonia UI (`TradutorLegendas.exe`) acompanhado pela CLI Native AOT (`TradutorLegendas.Cli.exe`).
+
+---
+
 ## [2.14.0] - 2026-12-06
 
 ### Adicionado
