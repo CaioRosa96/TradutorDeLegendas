@@ -26,7 +26,7 @@ public sealed record PlanoAtualizacaoDiretorio(
 public sealed class AplicadorAtualizacaoDiretorio
 {
     public const int ChunkSize = 65536;
-    private static readonly TimeSpan TimeoutPadrao = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TimeoutPadrao = TimeSpan.FromMinutes(5);
 
     public static readonly FrozenSet<string> HostsGithubPermitidos = new[]
     {
@@ -284,11 +284,15 @@ public sealed class AplicadorAtualizacaoDiretorio
             ":apply_update",
             "if exist \"%APP_DIR%\\%EXE_NAME%.bak\" del /f /q \"%APP_DIR%\\%EXE_NAME%.bak\" >nul 2>&1",
             "if exist \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" del /f /q \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" >nul 2>&1",
+            "if exist \"%APP_DIR%\\e_sqlite3.dll.bak\" del /f /q \"%APP_DIR%\\e_sqlite3.dll.bak\" >nul 2>&1",
             "if exist \"%APP_DIR%\\locales.bak\" rmdir /s /q \"%APP_DIR%\\locales.bak\" >nul 2>&1",
+            "if exist \"%APP_DIR%\\LICENSES.bak\" rmdir /s /q \"%APP_DIR%\\LICENSES.bak\" >nul 2>&1",
             "if exist \"%APP_DIR%\\_internal.bak\" rmdir /s /q \"%APP_DIR%\\_internal.bak\" >nul 2>&1",
             "if exist \"%APP_DIR%\\%EXE_NAME%\" move /y \"%APP_DIR%\\%EXE_NAME%\" \"%APP_DIR%\\%EXE_NAME%.bak\" >nul || goto :rollback",
             "if exist \"%APP_DIR%\\TradutorLegendas.Cli.exe\" move /y \"%APP_DIR%\\TradutorLegendas.Cli.exe\" \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" >nul || goto :rollback",
+            "if exist \"%APP_DIR%\\e_sqlite3.dll\" move /y \"%APP_DIR%\\e_sqlite3.dll\" \"%APP_DIR%\\e_sqlite3.dll.bak\" >nul || goto :rollback",
             "if exist \"%APP_DIR%\\locales\" move /y \"%APP_DIR%\\locales\" \"%APP_DIR%\\locales.bak\" >nul || goto :rollback",
+            "if exist \"%APP_DIR%\\LICENSES\" move /y \"%APP_DIR%\\LICENSES\" \"%APP_DIR%\\LICENSES.bak\" >nul || goto :rollback",
             "if exist \"%APP_DIR%\\_internal\" move /y \"%APP_DIR%\\_internal\" \"%APP_DIR%\\_internal.bak\" >nul || goto :rollback",
             "copy /y \"%SRC_DIR%\\%EXE_NAME%\" \"%APP_DIR%\\%EXE_NAME%\" >nul || goto :rollback",
             "if exist \"%SRC_DIR%\\TradutorLegendas.Cli.exe\" copy /y \"%SRC_DIR%\\TradutorLegendas.Cli.exe\" \"%APP_DIR%\\TradutorLegendas.Cli.exe\" >nul || goto :rollback",
@@ -301,7 +305,9 @@ public sealed class AplicadorAtualizacaoDiretorio
             "if not exist \"%APP_DIR%\\bin\" mkdir \"%APP_DIR%\\bin\" >nul 2>&1",
             "del /f /q \"%APP_DIR%\\%EXE_NAME%.bak\" >nul 2>&1",
             "del /f /q \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" >nul 2>&1",
+            "del /f /q \"%APP_DIR%\\e_sqlite3.dll.bak\" >nul 2>&1",
             "rmdir /s /q \"%APP_DIR%\\locales.bak\" >nul 2>&1",
+            "rmdir /s /q \"%APP_DIR%\\LICENSES.bak\" >nul 2>&1",
             "rmdir /s /q \"%APP_DIR%\\_internal.bak\" >nul 2>&1",
             "start \"\" \"%APP_DIR%\\%EXE_NAME%\"",
             "rmdir /s /q \"%STAGING_DIR%\" >nul 2>&1",
@@ -310,7 +316,9 @@ public sealed class AplicadorAtualizacaoDiretorio
             ":rollback",
             "if exist \"%APP_DIR%\\%EXE_NAME%.bak\" move /y \"%APP_DIR%\\%EXE_NAME%.bak\" \"%APP_DIR%\\%EXE_NAME%\" >nul 2>&1",
             "if exist \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" move /y \"%APP_DIR%\\TradutorLegendas.Cli.exe.bak\" \"%APP_DIR%\\TradutorLegendas.Cli.exe\" >nul 2>&1",
+            "if exist \"%APP_DIR%\\e_sqlite3.dll.bak\" move /y \"%APP_DIR%\\e_sqlite3.dll.bak\" \"%APP_DIR%\\e_sqlite3.dll\" >nul 2>&1",
             "if exist \"%APP_DIR%\\locales.bak\" move /y \"%APP_DIR%\\locales.bak\" \"%APP_DIR%\\locales\" >nul 2>&1",
+            "if exist \"%APP_DIR%\\LICENSES.bak\" move /y \"%APP_DIR%\\LICENSES.bak\" \"%APP_DIR%\\LICENSES\" >nul 2>&1",
             "if exist \"%APP_DIR%\\_internal.bak\" move /y \"%APP_DIR%\\_internal.bak\" \"%APP_DIR%\\_internal\" >nul 2>&1",
             "exit /b 1",
         };

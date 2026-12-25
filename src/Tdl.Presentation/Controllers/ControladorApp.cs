@@ -31,6 +31,7 @@ public sealed class ControladorApp
     private readonly OrquestradorTraducoes _model;
     private readonly IManipuladorMidiaPort _midia;
     private readonly VerificadorAtualizacao _verificadorAtualizacao;
+    private readonly string? _diretorioApp;
 
     public bool IsRunning => _model.IsRunning;
 
@@ -41,12 +42,14 @@ public sealed class ControladorApp
         OrquestradorTraducoes model,
         IManipuladorMidiaPort midia,
         VerificadorAtualizacao? verificadorAtualizacao = null,
-        bool verificarAtualizacoesAoIniciar = false)
+        bool verificarAtualizacoesAoIniciar = false,
+        string? diretorioApp = null)
     {
         _view = view;
         _model = model;
         _midia = midia;
         _verificadorAtualizacao = verificadorAtualizacao ?? new VerificadorAtualizacao();
+        _diretorioApp = diretorioApp;
 
         _model.DefinirPortaInteracao(_view);
 
@@ -58,7 +61,7 @@ public sealed class ControladorApp
     {
         _ = Task.Run(async () =>
         {
-            var resultado = await _verificadorAtualizacao.VerificarAsync().ConfigureAwait(false);
+            var resultado = await _verificadorAtualizacao.VerificarAsync(diretorioApp: _diretorioApp).ConfigureAwait(false);
             if (resultado.Sucesso && resultado.AtualizacaoDisponivel)
                 _view.PerguntarAtualizacao(resultado);
         });

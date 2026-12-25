@@ -3,8 +3,11 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Tdl.Application.Orchestration;
 using Tdl.Domain.Contracts;
 using Tdl.Domain.Exceptions;
+using Tdl.Domain.Ports;
+using Tdl.Presentation.Controllers;
 using Tdl.Presentation.Localization;
 using Tdl.Presentation.Presenters;
 using Tdl.Presentation.Queue;
@@ -286,6 +289,175 @@ public sealed partial class PresentationZeroGuiTests : IDisposable
         Assert.Equal("MeuTermo", File.ReadAllText(Path.Combine(appDir, "glossarios", "Custom.txt")));
         Assert.Equal("NovoAnime", File.ReadAllText(Path.Combine(appDir, "glossarios", "Novo.txt")));
         Assert.Equal("MODELO", File.ReadAllText(Path.Combine(appDir, "bin", "whisper-tiny.llamafile")));
+    }
+
+    [Fact]
+    public void ScriptSubstituicao_FazBackupERollbackDeSqliteDllELicenses()
+    {
+        // Regressão: script .cmd de auto-update precisa proteger e_sqlite3.dll e LICENSES com .bak e rollback.
+        var appDir = Path.Combine(_tmpDir, "app_cmd");
+        var staging = Path.Combine(_tmpDir, "stg_cmd");
+        var extraido = Path.Combine(staging, "extraido");
+        Directory.CreateDirectory(appDir);
+        Directory.CreateDirectory(extraido);
+
+        var plano = new PlanoAtualizacaoDiretorio(
+            "v3.0.1", appDir, staging, extraido, Path.Combine(staging, "u.zip"), new string('a', 64));
+        var scriptPath = AplicadorAtualizacaoDiretorio.GerarScriptSubstituicao(plano, 12345);
+        var conteudo = File.ReadAllText(scriptPath);
+
+        Assert.Contains("e_sqlite3.dll.bak", conteudo);
+        Assert.Contains("LICENSES.bak", conteudo);
+    }
+
+    [Fact]
+    public async Task ExecutarOuAbrirNavegador_AplicaAutoUpdateSemAbrirNavegadorQuandoDisponivel()
+    {
+        // Regressão: confirmar atualização com PodeAutoAtualizar=true deve aplicar in-place e NÃO abrir o navegador.
+        var appDir = Path.Combine(_tmpDir, "app_auto");
+        Directory.CreateDirectory(appDir);
+        File.WriteAllText(Path.Combine(appDir, "TradutorLegendas.exe"), "V300");
+
+        var zipPath = Path.Combine(_tmpDir, "pkg_v301.zip");
+        using (var zf = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var e = zf.CreateEntry("TradutorLegendas/TradutorLegendas.exe");
+            using var s = e.Open();
+            s.Write(Encoding.UTF8.GetBytes("V301"));
+        }
+        var zipBytes = await File.ReadAllBytesAsync(zipPath);
+        var sha = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
+
+        using var http = new HttpClient(new StubHandler(_ =>
+        {
+            var r = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zipBytes) };
+            r.Content.Headers.ContentLength = zipBytes.Length;
+            return r;
+        }));
+        var aplicador = new AplicadorAtualizacaoDiretorio(http);
+        var release = new ResultadoAtualizacao(
+            Sucesso: true, AtualizacaoDisponivel: true,
+            VersaoAtual: "v3.0.0", VersaoRemota: "v3.0.1",
+            UrlDownload: "https://github.com/CaioRosa96/TradutorDeLegendas/releases/tag/v3.0.1",
+            NomeAsset: "TradutorLegendas-v3.0.1-win64.zip",
+            UrlAsset: "https://github.com/CaioRosa96/TradutorDeLegendas/releases/download/v3.0.1/TradutorLegendas-v3.0.1-win64.zip",
+            Sha256Esperado: sha,
+            PodeAutoAtualizar: true);
+
+        string? urlAberta = null;
+        var prontoReiniciar = false;
+        var aplicou = await VerificadorAtualizacao.ExecutarOuAbrirNavegadorAsync(
+            release,
+            appDir,
+            abrirNavegador: url => urlAberta = url,
+            aoProntoParaReiniciar: () => prontoReiniciar = true,
+            aplicador: aplicador,
+            usarScriptExterno: false);
+
+        Assert.True(aplicou);
+        Assert.True(prontoReiniciar);
+        Assert.Null(urlAberta);
+        Assert.Equal("V301", File.ReadAllText(Path.Combine(appDir, "TradutorLegendas.exe")));
+    }
+
+    [Fact]
+    public async Task ExecutarOuAbrirNavegador_FazFallbackParaNavegadorERegistraErroQuandoFalha()
+    {
+        var appDir = Path.Combine(_tmpDir, "app_fail");
+        Directory.CreateDirectory(appDir);
+        File.WriteAllText(Path.Combine(appDir, "TradutorLegendas.exe"), "V300");
+
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var aplicador = new AplicadorAtualizacaoDiretorio(http);
+        var release = new ResultadoAtualizacao(
+            Sucesso: true, AtualizacaoDisponivel: true,
+            VersaoAtual: "v3.0.0", VersaoRemota: "v3.0.1",
+            UrlDownload: "https://github.com/CaioRosa96/TradutorDeLegendas/releases/tag/v3.0.1",
+            NomeAsset: "TradutorLegendas-v3.0.1-win64.zip",
+            UrlAsset: "https://github.com/CaioRosa96/TradutorDeLegendas/releases/download/v3.0.1/TradutorLegendas-v3.0.1-win64.zip",
+            Sha256Esperado: new string('b', 64),
+            PodeAutoAtualizar: true);
+
+        string? urlAberta = null;
+        Exception? erroCapturado = null;
+        var aplicou = await VerificadorAtualizacao.ExecutarOuAbrirNavegadorAsync(
+            release,
+            appDir,
+            abrirNavegador: url => urlAberta = url,
+            aoProntoParaReiniciar: () => Assert.Fail("Nao deveria reiniciar em falha"),
+            aplicador: aplicador,
+            usarScriptExterno: false,
+            aoFalhar: ex => erroCapturado = ex);
+
+        Assert.False(aplicou);
+        Assert.NotNull(erroCapturado);
+        Assert.Equal(release.UrlDownload, urlAberta);
+    }
+
+    [Fact]
+    public async Task ControladorApp_VerificacaoSegundoPlano_PropagaDiretorioAppParaPodeAutoAtualizar()
+    {
+        // Regressão: ControladorApp precisa passar diretorioApp ao VerificadorAtualizacao para detectar instalação real.
+        var appDir = Path.Combine(_tmpDir, "app_ctrl");
+        Directory.CreateDirectory(appDir);
+        File.WriteAllText(Path.Combine(appDir, "TradutorLegendas.exe"), "V300");
+
+        var sha = new string('c', 64);
+        var jsonRelease = $$"""
+        {
+          "tag_name": "v9.9.9",
+          "html_url": "https://github.com/CaioRosa96/TradutorDeLegendas/releases/tag/v9.9.9",
+          "assets": [
+            {
+              "name": "TradutorLegendas-v9.9.9-win64.zip",
+              "browser_download_url": "https://github.com/CaioRosa96/TradutorDeLegendas/releases/download/v9.9.9/TradutorLegendas-v9.9.9-win64.zip",
+              "digest": "sha256:{{sha}}"
+            }
+          ]
+        }
+        """;
+
+        using var http = new HttpClient(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(jsonRelease, Encoding.UTF8, "application/json") }));
+        var verificador = new VerificadorAtualizacao(http);
+
+        var tcs = new TaskCompletionSource<ResultadoAtualizacao>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var view = new FakeVisaoPrincipal(r => tcs.TrySetResult(r));
+        var orq = new OrquestradorTraducoes(
+            (_, _) => new FakeTradutor(),
+            new FakeCacheTraducao(),
+            new FakeLeitorLegendas(new Tdl.Domain.Subtitles.DocumentoLegenda()),
+            _ => new Tdl.Domain.Glossary.EscudoGlossario([]),
+            new FakeManipuladorMidia());
+
+        _ = new ControladorApp(
+            view,
+            orq,
+            new FakeManipuladorMidia(),
+            verificador,
+            verificarAtualizacoesAoIniciar: true,
+            diretorioApp: appDir);
+
+        var resultado = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(resultado.AtualizacaoDisponivel);
+        Assert.True(resultado.PodeAutoAtualizar);
+        Assert.Equal("v9.9.9", resultado.VersaoRemota);
+    }
+
+    private sealed class FakeVisaoPrincipal(Action<ResultadoAtualizacao> aoPerguntar) : IVisaoPrincipalPort
+    {
+        public void PrepararParaProcessamento() { }
+        public void AtualizarOpcoesIdioma(IReadOnlyList<string> idiomasDetectados) { }
+        public void AtualizarCandidatosWhisper(IReadOnlySet<string> semLegenda) { }
+        public void PerguntarAtualizacao(ResultadoAtualizacao resultado) => aoPerguntar(resultado);
+        public void FecharJanela() { }
+        public void Log(string mensagem) { }
+        public void Progresso(int atual, int total) { }
+        public bool ConfirmarSobrescrita(string nomesArquivos) => true;
+        public string EscolherFormatoSaida(string nomeArquivo, string extensao) => "converter_mkv";
+        public bool SolicitarDependencias() => true;
+        public bool AutorizarWhisper(string nomeArquivo) => false;
+        public void AoConcluir() { }
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

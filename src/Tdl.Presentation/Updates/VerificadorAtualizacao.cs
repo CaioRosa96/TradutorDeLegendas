@@ -173,6 +173,47 @@ public sealed partial class VerificadorAtualizacao
         return plano;
     }
 
+    /// <summary>
+    /// Executa a atualização automática in-place quando suportada, fazendo fallback para o navegador somente
+    /// quando não há suporte local ou em caso de falha registrada.
+    /// </summary>
+    public static async Task<bool> ExecutarOuAbrirNavegadorAsync(
+        ResultadoAtualizacao resultado,
+        string diretorioApp,
+        Action<string> abrirNavegador,
+        Action aoProntoParaReiniciar,
+        AplicadorAtualizacaoDiretorio? aplicador = null,
+        bool usarScriptExterno = true,
+        Action<double>? aoProgredir = null,
+        Action<Exception>? aoFalhar = null,
+        CancellationToken ct = default)
+    {
+        if (!resultado.PodeAutoAtualizar)
+        {
+            abrirNavegador(resultado.UrlDownload);
+            return false;
+        }
+
+        try
+        {
+            await AplicarAtualizacaoAsync(
+                resultado,
+                diretorioApp,
+                aplicador: aplicador,
+                usarScriptExterno: usarScriptExterno,
+                aoProgredir: aoProgredir,
+                ct: ct).ConfigureAwait(false);
+            aoProntoParaReiniciar();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            aoFalhar?.Invoke(ex);
+            abrirNavegador(resultado.UrlDownload);
+            return false;
+        }
+    }
+
     private static int CompareVersoes((int Major, int Minor, int Patch) a, (int Major, int Minor, int Patch) b)
     {
         var c = a.Major.CompareTo(b.Major);

@@ -91,7 +91,13 @@ public sealed class MainWindow : Window, IVisaoPrincipalPort
 
         var orquestrador = _ctx.CriarOrquestrador();
         var verificarNoInicio = _ctx.VerificarAtualizacoesAoIniciarPermitido && prefs.VerificarAtualizacoesAoIniciar;
-        _controller = new ControladorApp(this, orquestrador, _ctx.ManipuladorMidia, _ctx.VerificadorAtualizacao, verificarNoInicio);
+        _controller = new ControladorApp(
+            this,
+            orquestrador,
+            _ctx.ManipuladorMidia,
+            _ctx.VerificadorAtualizacao,
+            verificarNoInicio,
+            diretorioApp: _ctx.DiretorioBase);
 
         Closing += (_, _) =>
         {
@@ -167,9 +173,36 @@ public sealed class MainWindow : Window, IVisaoPrincipalPort
         {
             var titulo = ServicoI18n.T("msg_atualizacao_titulo");
             var corpo = ServicoI18n.Formatar("msg_atualizacao_corpo", resultado.VersaoRemota, resultado.VersaoAtual);
-            if (await DialogoMensagemWindow.PerguntarSimNaoAsync(this, titulo, corpo))
-                DependenciasDesktopContext.AbrirUrlNoNavegador(resultado.UrlDownload);
+            if (!await DialogoMensagemWindow.PerguntarSimNaoAsync(this, titulo, corpo))
+                return;
+
+            await ExecutarConfirmacaoAtualizacaoAsync(resultado).ConfigureAwait(false);
         });
+    }
+
+    private Task<bool> ExecutarConfirmacaoAtualizacaoAsync(ResultadoAtualizacao resultado)
+    {
+        if (resultado.PodeAutoAtualizar)
+            SincronizadorDialogoUi.Despachar(() => _footer.SetStatus($"Atualizando para {resultado.VersaoRemota}..."));
+
+        return Task.Run(() => VerificadorAtualizacao.ExecutarOuAbrirNavegadorAsync(
+            resultado,
+            _ctx.DiretorioBase,
+            abrirNavegador: url => SincronizadorDialogoUi.Despachar(() => DependenciasDesktopContext.AbrirUrlNoNavegador(url)),
+            aoProntoParaReiniciar: FecharJanela,
+            aplicador: _ctx.AplicadorAtualizacao,
+            usarScriptExterno: true,
+            aoProgredir: fracao => SincronizadorDialogoUi.Despachar(() =>
+            {
+                var pct = (int)Math.Clamp(Math.Round(fracao * 100.0), 0, 100);
+                _footer.SetProgresso(pct, 100);
+                _footer.SetStatus($"Atualizando para {resultado.VersaoRemota}... {pct}%");
+            }),
+            aoFalhar: ex =>
+            {
+                _ctx.Logger.Error($"Falha no auto-update para {resultado.VersaoRemota}; abrindo release no navegador: {ex.Message}");
+                SincronizadorDialogoUi.Despachar(() => _footer.SetStatus(ServicoI18n.T("lbl_erro_atualizacao")));
+            }));
     }
 
     public void FecharJanela()

@@ -155,30 +155,37 @@ public sealed class AbaSobreView : DockPanel
     private void AplicarAtualizacao(ResultadoAtualizacao release)
     {
         _btnVerificarUpdate.IsEnabled = false;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await VerificadorAtualizacao.AplicarAtualizacaoAsync(
-                    release,
-                    _ctx.DiretorioBase,
-                    _ctx.AplicadorAtualizacao,
-                    usarScriptExterno: true).ConfigureAwait(false);
+        _lblStatusUpdate.Text = $"Atualizando para {release.VersaoRemota}...";
+        _lblStatusUpdate.Foreground = ThemeManager.BrushDe(ThemeManager.PaletaAtual.DestaqueAzul);
 
-                SincronizadorDialogoUi.Despachar(() =>
-                {
-                    _modalPai.Close();
-                    _aoSolicitarFechamentoApp();
-                });
-            }
-            catch (Exception)
+        _ = Task.Run(() => VerificadorAtualizacao.ExecutarOuAbrirNavegadorAsync(
+            release,
+            _ctx.DiretorioBase,
+            abrirNavegador: url => SincronizadorDialogoUi.Despachar(() =>
             {
+                _btnVerificarUpdate.IsEnabled = true;
+                DependenciasDesktopContext.AbrirUrlNoNavegador(url);
+            }),
+            aoProntoParaReiniciar: () => SincronizadorDialogoUi.Despachar(() =>
+            {
+                _modalPai.Close();
+                _aoSolicitarFechamentoApp();
+            }),
+            aplicador: _ctx.AplicadorAtualizacao,
+            usarScriptExterno: true,
+            aoProgredir: fracao => SincronizadorDialogoUi.Despachar(() =>
+            {
+                var pct = (int)Math.Clamp(Math.Round(fracao * 100.0), 0, 100);
+                _lblStatusUpdate.Text = $"Atualizando para {release.VersaoRemota}... {pct}%";
+            }),
+            aoFalhar: ex =>
+            {
+                _ctx.Logger.Error($"Falha no auto-update para {release.VersaoRemota}; abrindo release no navegador: {ex.Message}");
                 SincronizadorDialogoUi.Despachar(() =>
                 {
-                    _btnVerificarUpdate.IsEnabled = true;
-                    DependenciasDesktopContext.AbrirUrlNoNavegador(release.UrlDownload);
+                    _lblStatusUpdate.Text = ServicoI18n.T("lbl_erro_atualizacao");
+                    _lblStatusUpdate.Foreground = ThemeManager.BrushDe(ThemeManager.PaletaAtual.DestaqueVermelho);
                 });
-            }
-        });
+            }));
     }
 }
