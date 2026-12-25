@@ -1,0 +1,12 @@
+1
+00:00:01,000 --> 00:00:03,500
+<i>Hello, world!</i>
+Second line here.
+
+2
+00:00:04,000 --> 00:00:05,000
+
+3
+00:00:06,100 --> 00:00:08,200
+<b>Bold</b> and <u>underline</u> and <s>strike</s>
+<font color="#ffff00">Yellow text stripped</font>

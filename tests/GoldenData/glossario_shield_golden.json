@@ -1,0 +1,770 @@
+[
+  {
+    "nome": "ordenacao_tamanho_vs_posicao",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "The Force is strong with Goku in Hogwarts.",
+    "mascarado": " TKGLOSS0T  is strong with  TKGLOSS2T  in  TKGLOSS1T .",
+    "tokens": {
+      "TKGLOSS0T": "A Força",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "A Força is strong with Goku in Hogwarts."
+  },
+  {
+    "nome": "sigla_pontuacao_exclamacao",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Bem-vindos à U.A.! Vamos para a U.A. agora.",
+    "mascarado": "Bem-vindos à  TKGLOSS0T ! Vamos para a  TKGLOSS1T  agora.",
+    "tokens": {
+      "TKGLOSS0T": "U.A.",
+      "TKGLOSS1T": "U.A."
+    },
+    "restaurado": "Bem-vindos à U.A.! Vamos para a U.A. agora."
+  },
+  {
+    "nome": "sigla_pontuacao_fim_frase",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Eu estudo na U.A.",
+    "mascarado": "Eu estudo na  TKGLOSS0T ",
+    "tokens": {
+      "TKGLOSS0T": "U.A."
+    },
+    "restaurado": "Eu estudo na U.A."
+  },
+  {
+    "nome": "tags_ass_e_html_com_termo",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\an8}Olá mundo! <i>Goku</i> {\\c&H00FFFF&}atacou!",
+    "mascarado": " TKGLOSS0T Olá mundo!  TKGLOSS1T  TKGLOSS4T  TKGLOSS2T   TKGLOSS3T atacou!",
+    "tokens": {
+      "TKGLOSS0T": "{\\an8}",
+      "TKGLOSS1T": "<i>",
+      "TKGLOSS2T": "</i>",
+      "TKGLOSS3T": "{\\c&H00FFFF&}",
+      "TKGLOSS4T": "Goku"
+    },
+    "restaurado": "{\\an8}Olá mundo! <i>Goku</i> {\\c&H00FFFF&}atacou!"
+  },
+  {
+    "nome": "tag_pos_com_virgula",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\pos(320,240)}Goku gritou em Hogwarts!",
+    "mascarado": " TKGLOSS0T  TKGLOSS2T  gritou em  TKGLOSS1T !",
+    "tokens": {
+      "TKGLOSS0T": "{\\pos(320,240)}",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "{\\pos(320,240)}Goku gritou em Hogwarts!"
+  },
+  {
+    "nome": "tag_karaoke_com_termo",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\k45}Ban{\\k20}kai! Ichigo Kurosaki!",
+    "mascarado": " TKGLOSS0T Ban TKGLOSS1T kai!  TKGLOSS2T !",
+    "tokens": {
+      "TKGLOSS0T": "{\\k45}",
+      "TKGLOSS1T": "{\\k20}",
+      "TKGLOSS2T": "Ichigo Kurosaki"
+    },
+    "restaurado": "{\\k45}Ban {\\k20}kai! Ichigo Kurosaki!"
+  },
+  {
+    "nome": "termo_longo_e_curto_mesma_frase",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Ichigo encontrou Ichigo Kurosaki com Bankai.",
+    "mascarado": " TKGLOSS1T  encontrou  TKGLOSS0T  com  TKGLOSS2T .",
+    "tokens": {
+      "TKGLOSS0T": "Ichigo Kurosaki",
+      "TKGLOSS1T": "Ichigo",
+      "TKGLOSS2T": "Bankai"
+    },
+    "restaurado": "Ichigo encontrou Ichigo Kurosaki com Bankai."
+  },
+  {
+    "nome": "multiplas_ocorrencias_mesmo_termo",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Goku! Goku? Goku, espere por Goku.",
+    "mascarado": " TKGLOSS0T !  TKGLOSS1T ?  TKGLOSS2T , espere por  TKGLOSS3T .",
+    "tokens": {
+      "TKGLOSS0T": "Goku",
+      "TKGLOSS1T": "Goku",
+      "TKGLOSS2T": "Goku",
+      "TKGLOSS3T": "Goku"
+    },
+    "restaurado": "Goku! Goku? Goku, espere por Goku."
+  },
+  {
+    "nome": "case_insensitive_preserva_destino",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "the force e goku em hogwarts.",
+    "mascarado": " TKGLOSS0T  e  TKGLOSS2T  em  TKGLOSS1T .",
+    "tokens": {
+      "TKGLOSS0T": "A Força",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "A Força e Goku em Hogwarts."
+  },
+  {
+    "nome": "fronteira_nao_pega_substring",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Gokusen e Bankaishou nao devem casar com Goku nem Bankai.",
+    "mascarado": "Gokusen e Bankaishou nao devem casar com  TKGLOSS1T  nem  TKGLOSS0T .",
+    "tokens": {
+      "TKGLOSS0T": "Bankai",
+      "TKGLOSS1T": "Goku"
+    },
+    "restaurado": "Gokusen e Bankaishou nao devem casar com Goku nem Bankai."
+  },
+  {
+    "nome": "html_com_ponto",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "<i>Goku</i>.",
+    "mascarado": " TKGLOSS0T  TKGLOSS2T  TKGLOSS1T .",
+    "tokens": {
+      "TKGLOSS0T": "<i>",
+      "TKGLOSS1T": "</i>",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "<i>Goku</i>."
+  },
+  {
+    "nome": "html_negrito_e_italico",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "<b>One Piece</b> está com <i>Luffy</i>!",
+    "mascarado": " TKGLOSS0T  TKGLOSS4T  TKGLOSS1T  está com  TKGLOSS2T  TKGLOSS5T  TKGLOSS3T !",
+    "tokens": {
+      "TKGLOSS0T": "<b>",
+      "TKGLOSS1T": "</b>",
+      "TKGLOSS2T": "<i>",
+      "TKGLOSS3T": "</i>",
+      "TKGLOSS4T": "One Piece",
+      "TKGLOSS5T": "Luffy"
+    },
+    "restaurado": "<b>One Piece</b> está com <i>Luffy</i>!"
+  },
+  {
+    "nome": "lote_multilinha_com_vazia",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Goku disse olá.\n\nHogwarts espera.\nThe Force.",
+    "mascarado": " TKGLOSS2T  disse olá.\n\n TKGLOSS1T  espera.\n TKGLOSS0T .",
+    "tokens": {
+      "TKGLOSS0T": "A Força",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "Goku disse olá.\n\nHogwarts espera.\nA Força."
+  },
+  {
+    "nome": "sem_tags_e_sem_termos",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Apenas uma frase comum sem entidades.",
+    "mascarado": "Apenas uma frase comum sem entidades.",
+    "tokens": {},
+    "restaurado": "Apenas uma frase comum sem entidades."
+  },
+  {
+    "nome": "somente_tags_glossario_vazio",
+    "tipo": "roundtrip",
+    "mapa": {},
+    "entrada": "{\\an8}<i>Texto puro</i>.",
+    "mascarado": " TKGLOSS0T  TKGLOSS1T Texto puro TKGLOSS2T .",
+    "tokens": {
+      "TKGLOSS0T": "{\\an8}",
+      "TKGLOSS1T": "<i>",
+      "TKGLOSS2T": "</i>"
+    },
+    "restaurado": "{\\an8}<i>Texto puro</i>."
+  },
+  {
+    "nome": "quebra_ass_preservada",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Goku falou \\N para Ichigo em Konoha!",
+    "mascarado": " TKGLOSS2T  falou \\N para  TKGLOSS0T  em  TKGLOSS1T !",
+    "tokens": {
+      "TKGLOSS0T": "Ichigo",
+      "TKGLOSS1T": "Konoha",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "Goku falou \\N para Ichigo em Konoha!"
+  },
+  {
+    "nome": "termo_com_ponto_e_hifen",
+    "tipo": "roundtrip",
+    "mapa": {
+      "A.B-C": "A.B-C",
+      "Dr. Stone": "Dr. Stone"
+    },
+    "entrada": "Olá Dr. Stone e A.B-C!",
+    "mascarado": "Olá  TKGLOSS0T  e  TKGLOSS1T !",
+    "tokens": {
+      "TKGLOSS0T": "Dr. Stone",
+      "TKGLOSS1T": "A.B-C"
+    },
+    "restaurado": "Olá Dr. Stone e A.B-C!"
+  },
+  {
+    "nome": "termo_cjk_e_latim",
+    "tipo": "roundtrip",
+    "mapa": {
+      "黒崎一護": "黒崎一護",
+      "Shinobi": "Shinobi"
+    },
+    "entrada": "黒崎一護はShinobiではない。",
+    "mascarado": "黒崎一護はShinobiではない。",
+    "tokens": {},
+    "restaurado": "黒崎一護はShinobiではない。"
+  },
+  {
+    "nome": "monkey_d_luffy_vs_luffy",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Luffy ou Monkey D. Luffy em One Piece?",
+    "mascarado": " TKGLOSS2T  ou  TKGLOSS0T  em  TKGLOSS1T ?",
+    "tokens": {
+      "TKGLOSS0T": "Monkey D. Luffy",
+      "TKGLOSS1T": "One Piece",
+      "TKGLOSS2T": "Luffy"
+    },
+    "restaurado": "Luffy ou Monkey D. Luffy em One Piece?"
+  },
+  {
+    "nome": "tag_fechamento_seguido_pontuacao",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "<i>Goku</i>, <b>Luffy</b>; <u>Ichigo</u>: <s>Bankai</s>!",
+    "mascarado": " TKGLOSS0T  TKGLOSS11T  TKGLOSS1T ,  TKGLOSS2T  TKGLOSS10T  TKGLOSS3T ;  TKGLOSS4T  TKGLOSS8T  TKGLOSS5T :  TKGLOSS6T  TKGLOSS9T  TKGLOSS7T !",
+    "tokens": {
+      "TKGLOSS0T": "<i>",
+      "TKGLOSS1T": "</i>",
+      "TKGLOSS2T": "<b>",
+      "TKGLOSS3T": "</b>",
+      "TKGLOSS4T": "<u>",
+      "TKGLOSS5T": "</u>",
+      "TKGLOSS6T": "<s>",
+      "TKGLOSS7T": "</s>",
+      "TKGLOSS8T": "Ichigo",
+      "TKGLOSS9T": "Bankai",
+      "TKGLOSS10T": "Luffy",
+      "TKGLOSS11T": "Goku"
+    },
+    "restaurado": "<i>Goku</i>, <b>Luffy</b>; <u>Ichigo</u>: <s>Bankai</s>!"
+  },
+  {
+    "nome": "master_chief_com_goku",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Goku chamou Master Chief para Hogwarts.",
+    "mascarado": " TKGLOSS2T  chamou  TKGLOSS0T  para  TKGLOSS1T .",
+    "tokens": {
+      "TKGLOSS0T": "Chief",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "Goku chamou Chief para Hogwarts."
+  },
+  {
+    "nome": "tag_com_cor_alpha",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\alpha&H80&\\blur2}Konoha está calma.",
+    "mascarado": " TKGLOSS0T  TKGLOSS1T  está calma.",
+    "tokens": {
+      "TKGLOSS0T": "{\\alpha&H80&\\blur2}",
+      "TKGLOSS1T": "Konoha"
+    },
+    "restaurado": "{\\alpha&H80&\\blur2}Konoha está calma."
+  },
+  {
+    "nome": "espacos_antes_pontuacao",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "Shinobi ? Sim !",
+    "mascarado": " TKGLOSS0T  ? Sim !",
+    "tokens": {
+      "TKGLOSS0T": "Shinobi"
+    },
+    "restaurado": "Shinobi? Sim!"
+  },
+  {
+    "nome": "sublinhado_bloqueia_fronteira",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "foo_Goku e Goku_bar e Goku!",
+    "mascarado": "foo_Goku e Goku_bar e  TKGLOSS0T !",
+    "tokens": {
+      "TKGLOSS0T": "Goku"
+    },
+    "restaurado": "foo_Goku e Goku_bar e Goku!"
+  },
+  {
+    "nome": "acento_vizinho_fronteira",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "É Goku, áGoku não casa.",
+    "mascarado": "É  TKGLOSS0T , áGoku não casa.",
+    "tokens": {
+      "TKGLOSS0T": "Goku"
+    },
+    "restaurado": "É Goku, áGoku não casa."
+  },
+  {
+    "nome": "aspas_e_parenteses",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "(Goku) \"Hogwarts\" 'The Force'!",
+    "mascarado": "( TKGLOSS2T ) \" TKGLOSS1T \" ' TKGLOSS0T '!",
+    "tokens": {
+      "TKGLOSS0T": "A Força",
+      "TKGLOSS1T": "Hogwarts",
+      "TKGLOSS2T": "Goku"
+    },
+    "restaurado": "( Goku ) \" Hogwarts \" ' A Força '!"
+  },
+  {
+    "nome": "barra_quebra_literal",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\i1}Goku{\\i0} \\n {\\b1}Bankai{\\b0}",
+    "mascarado": " TKGLOSS0T  TKGLOSS5T  TKGLOSS1T  \\n  TKGLOSS2T  TKGLOSS4T  TKGLOSS3T ",
+    "tokens": {
+      "TKGLOSS0T": "{\\i1}",
+      "TKGLOSS1T": "{\\i0}",
+      "TKGLOSS2T": "{\\b1}",
+      "TKGLOSS3T": "{\\b0}",
+      "TKGLOSS4T": "Bankai",
+      "TKGLOSS5T": "Goku"
+    },
+    "restaurado": "{\\i1}Goku {\\i0}\\n {\\b1}Bankai {\\b0}"
+  },
+  {
+    "nome": "duas_tags_consecutivas",
+    "tipo": "roundtrip",
+    "mapa": {
+      "The Force": "A Força",
+      "Master Chief": "Chief",
+      "Hogwarts": "Hogwarts",
+      "Goku": "Goku",
+      "U.A.": "U.A.",
+      "Ichigo Kurosaki": "Ichigo Kurosaki",
+      "Ichigo": "Ichigo",
+      "Bankai": "Bankai",
+      "One Piece": "One Piece",
+      "Monkey D. Luffy": "Monkey D. Luffy",
+      "Luffy": "Luffy",
+      "Shinobi": "Shinobi",
+      "Konoha": "Konoha"
+    },
+    "entrada": "{\\an8}{\\pos(10,20)}Text",
+    "mascarado": " TKGLOSS0T  TKGLOSS1T Text",
+    "tokens": {
+      "TKGLOSS0T": "{\\an8}",
+      "TKGLOSS1T": "{\\pos(10,20)}"
+    },
+    "restaurado": "{\\an8}{\\pos(10,20)}Text"
+  },
+  {
+    "nome": "google_corrompe_espacos_e_case",
+    "tipo": "remove_shield_only",
+    "mapa": {},
+    "entrada": "O t K GLoss 0 T é forte com tKgLoSs3T em T K G L O S S 2 t.",
+    "mascarado": "O t K GLoss 0 T é forte com tKgLoSs3T em T K G L O S S 2 t.",
+    "tokens": {
+      "TKGLOSS0T": "A Força",
+      "TKGLOSS3T": "Goku",
+      "TKGLOSS2T": "Hogwarts"
+    },
+    "restaurado": "O A Força é forte com Goku em Hogwarts."
+  },
+  {
+    "nome": "google_adiciona_espaco_antes_pontuacao",
+    "tipo": "remove_shield_only",
+    "mapa": {},
+    "entrada": "Olá TKGLOSS0T ! Tudo bem , TKGLOSS1T ? Vamos : TKGLOSS2T ; agora .",
+    "mascarado": "Olá TKGLOSS0T ! Tudo bem , TKGLOSS1T ? Vamos : TKGLOSS2T ; agora .",
+    "tokens": {
+      "TKGLOSS0T": "Goku",
+      "TKGLOSS1T": "Luffy",
+      "TKGLOSS2T": "Konoha"
+    },
+    "restaurado": "Olá Goku! Tudo bem, Luffy? Vamos: Konoha; agora."
+  },
+  {
+    "nome": "google_espaco_em_tags_restauradas",
+    "tipo": "remove_shield_only",
+    "mapa": {},
+    "entrada": "TKGLOSS0T Olá TKGLOSS1T Goku TKGLOSS2T !",
+    "mascarado": "TKGLOSS0T Olá TKGLOSS1T Goku TKGLOSS2T !",
+    "tokens": {
+      "TKGLOSS0T": "{\\an8}",
+      "TKGLOSS1T": "<i>",
+      "TKGLOSS2T": "</i>"
+    },
+    "restaurado": "{\\an8}Olá <i>Goku</i>!"
+  },
+  {
+    "nome": "multilinha_preserva_borda_lote",
+    "tipo": "remove_shield_only",
+    "mapa": {},
+    "entrada": "  TKGLOSS0T   disse  \n\n  TKGLOSS1T   !  ",
+    "mascarado": "  TKGLOSS0T   disse  \n\n  TKGLOSS1T   !  ",
+    "tokens": {
+      "TKGLOSS0T": "Goku",
+      "TKGLOSS1T": "Bankai"
+    },
+    "restaurado": "Goku disse\n\nBankai!"
+  }
+]

@@ -1,0 +1,157 @@
+{
+  "check_ok": {
+    "exit_code": 0,
+    "payload": {
+      "status": "SUCESSO",
+      "exit_code": 0,
+      "versao_app": "2.14.0",
+      "mkvtoolnix_disponivel": true,
+      "mkvtoolnix_caminho": "C:/MKVToolNix",
+      "ffmpeg_disponivel": true,
+      "ffmpeg_caminho": "C:/ffmpeg/ffmpeg.exe",
+      "gpu": {
+        "disponivel": true,
+        "fabricante": "nvidia",
+        "nome": "RTX 4060",
+        "vram_total_mb": 8192,
+        "vram_livre_mb": 6500,
+        "vram_estimada": false,
+        "suporta_vulkan": true,
+        "suporta_cuda": true,
+        "compute_cap": ""
+      },
+      "permissoes": {
+        "diretorio_execucao": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\exec",
+        "escrita_execucao": true,
+        "diretorio_logs": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\logs",
+        "escrita_logs": true
+      },
+      "cache_sqlite": {
+        "caminho": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\cache.db",
+        "ok": true,
+        "schema_version": 1,
+        "erro": null
+      },
+      "error_message": null
+    }
+  },
+  "exit_0_sucesso": {
+    "exit_code": 0,
+    "payload": {
+      "status": "SUCESSO",
+      "exit_code": 0,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\legenda.srt",
+      "output_video_path": null,
+      "output_subtitle_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\legenda_PT.srt",
+      "source_lang_detected": "eng",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": null
+    }
+  },
+  "exit_1_erro_fatal": {
+    "exit_code": 1,
+    "payload": {
+      "status": "ERRO_FATAL_ARQUIVO",
+      "exit_code": 1,
+      "input_path": "D:\\programas\\TDL\\inexistente.mkv",
+      "output_video_path": null,
+      "output_subtitle_path": null,
+      "source_lang_detected": "auto",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": "Arquivo de entrada inexistente: D:\\programas\\TDL\\inexistente.mkv"
+    }
+  },
+  "exit_2_ignorado": {
+    "exit_code": 2,
+    "payload": {
+      "status": "IGNORADO_IDIOMA_EXISTENTE",
+      "exit_code": 2,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\video.mkv",
+      "output_video_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\video.mkv",
+      "output_subtitle_path": null,
+      "source_lang_detected": "por",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": null
+    }
+  },
+  "exit_3_disjuntor": {
+    "exit_code": 3,
+    "payload": {
+      "status": "ERRO_REDE_OU_DISJUNTOR",
+      "exit_code": 3,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\legenda.srt",
+      "output_video_path": null,
+      "output_subtitle_path": null,
+      "source_lang_detected": "auto",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": "Circuit Breaker aberto: Circuit Breaker Aberto"
+    }
+  },
+  "exit_4_sem_legenda": {
+    "exit_code": 4,
+    "payload": {
+      "status": "SEM_LEGENDA_DISPONIVEL",
+      "exit_code": 4,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\video.mkv",
+      "output_video_path": null,
+      "output_subtitle_path": null,
+      "source_lang_detected": "auto",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": "O video nao possui legendas embutidas e Whisper esta desativado."
+    }
+  },
+  "exit_5_dependencia_ausente": {
+    "exit_code": 5,
+    "payload": {
+      "status": "DEPENDENCIA_AUSENTE",
+      "exit_code": 5,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\video.mkv",
+      "output_video_path": null,
+      "output_subtitle_path": null,
+      "source_lang_detected": "auto",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": "MKVToolNix nao encontrado ou dependencias ausentes."
+    }
+  },
+  "exit_6_autenticacao": {
+    "exit_code": 6,
+    "payload": {
+      "status": "ERRO_AUTENTICACAO",
+      "exit_code": 6,
+      "input_path": "C:\\Users\\Caio\\AppData\\Local\\Temp\\tmpu9xgbdbg\\legenda.srt",
+      "output_video_path": null,
+      "output_subtitle_path": null,
+      "source_lang_detected": "auto",
+      "target_lang": "pt",
+      "anime_title_used": null,
+      "glossary_terms_count": 0,
+      "used_whisper_transcription": false,
+      "elapsed_seconds": 0.0,
+      "error_message": "Falha de autenticacao no provedor: Credencial invalida"
+    }
+  }
+}

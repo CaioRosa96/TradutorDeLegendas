@@ -1,0 +1,457 @@
+[
+  {
+    "provedor": "",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "Hello World",
+    "sha256": "7be4121eedab0b673c0fa1262154b497af254ac95d0d7dde24e3cbea8b11ea38"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "Hello World",
+    "sha256": "7be4121eedab0b673c0fa1262154b497af254ac95d0d7dde24e3cbea8b11ea38"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "Hello World",
+    "sha256": "2a6d0fa87b403735865a457229b56e336622de92aef4f559e0de60bad2269667"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "Hello World",
+    "sha256": "079473d4b998a3be68f3bf851f454d094f2cabc63a9625b085bdc82c26425bcb"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "Hello World",
+    "sha256": "9262247cab04bf0a8f93c6e7bd787b7e01ef5430caab7aaef02e153dd2877edc"
+  },
+  {
+    "provedor": "",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Good Morning",
+    "sha256": "5b07db53b796bf4e3e932ac6418d6680fed3af860d4bebba59a7e58fc093bdb4"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Good Morning",
+    "sha256": "5b07db53b796bf4e3e932ac6418d6680fed3af860d4bebba59a7e58fc093bdb4"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Good Morning",
+    "sha256": "73b4ef161005e1dc9f6c71145f155318fb1147929baa4076ea3aa5608bb4a2e3"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Good Morning",
+    "sha256": "04ba5217c75b681c1fada4b28b0d0c95746913c0227bc100cad50760fcea3baa"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Good Morning",
+    "sha256": "79ae657a92f7665e9c0bdfb1f57e15206e4c87be22bf9fc77bfaef7b93965125"
+  },
+  {
+    "provedor": "",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Olá, mundo! Como você está?",
+    "sha256": "a7d96ba43cee2b83c9991065a4bed32b465e741282162edd27b6f8cae51d8ef1"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Olá, mundo! Como você está?",
+    "sha256": "a7d96ba43cee2b83c9991065a4bed32b465e741282162edd27b6f8cae51d8ef1"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Olá, mundo! Como você está?",
+    "sha256": "1b1cd098cbfb864350dba18573adfc590268421b4fa43688948457db7bc4a785"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Olá, mundo! Como você está?",
+    "sha256": "173f6cd66ff43041a6ecced6c790f1680073f6b93933fd35af7fb2aca84d524a"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Olá, mundo! Como você está?",
+    "sha256": "8ad098d610ec56f68ecfde5a45ce193eea55728287cce95032c65ae780b7becb"
+  },
+  {
+    "provedor": "",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "こんにちは世界",
+    "sha256": "955a287f932972ee1153c02311bca8e77e94b33d0f8d95154e0889b13eccb2ff"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "こんにちは世界",
+    "sha256": "955a287f932972ee1153c02311bca8e77e94b33d0f8d95154e0889b13eccb2ff"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "こんにちは世界",
+    "sha256": "58672a6821052d2779f41efb9d5c9a5893fed7ad933447e8e62bf77d128d6523"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "こんにちは世界",
+    "sha256": "467335ec1e7978f8ecf41a2e11264fb00537c13c7e04de215821337f8f58b5a2"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "こんにちは世界",
+    "sha256": "9d61170d5ffa0719de5037f337bd23373e0c607d664771d1d26457f0754c3202"
+  },
+  {
+    "provedor": "",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "한국어 테스트",
+    "sha256": "e63c4c425d5ecfb00f38df625ad677d1a0fa6b0b45eeecb03d1c8cf5fe202017"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "한국어 테스트",
+    "sha256": "e63c4c425d5ecfb00f38df625ad677d1a0fa6b0b45eeecb03d1c8cf5fe202017"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "한국어 테스트",
+    "sha256": "745528eb774642efb36ce8c71b6d82a1d8a16e66928a81862acde367b5b9be7f"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "한국어 테스트",
+    "sha256": "af443f1f6853339597c2c5fa3afbbcb99cdb3924b58d5029041eaa9a7c045c28"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "한국어 테스트",
+    "sha256": "77ff2fdb69144fc0aa5c46665abacbba1e030266e8074524ac8fe464ca5652ab"
+  },
+  {
+    "provedor": "",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "你好，世界！",
+    "sha256": "3109c4e4b90d9960b3b2b4227115abd45406e20bb0173f4c41b69c6e629a9b50"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "你好，世界！",
+    "sha256": "3109c4e4b90d9960b3b2b4227115abd45406e20bb0173f4c41b69c6e629a9b50"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "你好，世界！",
+    "sha256": "6335ee0459a7b222f87874956fd35e56b60b16c83ccaaa0e7b93cbfd29970c57"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "你好，世界！",
+    "sha256": "508f305db7e0688f3a52fce5818453bf8825c03cf527de807a6abf3190fc8c33"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "你好，世界！",
+    "sha256": "cba597234db320299147b3ffd924691ff819e14a31eb6cbe916f1fb45b640b0d"
+  },
+  {
+    "provedor": "",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Line 1 \\N Line 2",
+    "sha256": "2922f19520552ac1f773a1ee78aaabbb9a4005270f6d24e09ba3f3d8a9f312c6"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Line 1 \\N Line 2",
+    "sha256": "2922f19520552ac1f773a1ee78aaabbb9a4005270f6d24e09ba3f3d8a9f312c6"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Line 1 \\N Line 2",
+    "sha256": "0520957258d1eaa378d8d910dc8f3a3724134f133508654ed99bf3e44e742383"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Line 1 \\N Line 2",
+    "sha256": "85490e494ea4a1318a49541c0c70064e924c10ea6b09db0033b47f70fecc9184"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "Line 1 \\N Line 2",
+    "sha256": "1bc38c7476f8904b48275d580a1f86eef1f095abe5bcd73db878cd33936c691a"
+  },
+  {
+    "provedor": "",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Line A \\n Line B",
+    "sha256": "e8ff2effde0ccdd12e597352da4a9e4466f9e9d7e698c390bddaef6e9218fe2d"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Line A \\n Line B",
+    "sha256": "e8ff2effde0ccdd12e597352da4a9e4466f9e9d7e698c390bddaef6e9218fe2d"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Line A \\n Line B",
+    "sha256": "507e68ec0e249dbce8935a16990f6d0402eee130ec5ecc952f417fcf563b469d"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Line A \\n Line B",
+    "sha256": "beee1fd741feda8432e0e4fdceb0d2dfcada7717b44fb77a3249358ad127c6e6"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "Line A \\n Line B",
+    "sha256": "3907a90fd9425318bc48dd218c6e128c0d7ff65d0e50fcdde107e3287fbf8895"
+  },
+  {
+    "provedor": "",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "Wait... did you hear that? \\N Yes! Let's go!",
+    "sha256": "883a48c76bb39c44e873dae6c181eb00b698b3d1e4d73ae316cd8e50b002727e"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "Wait... did you hear that? \\N Yes! Let's go!",
+    "sha256": "883a48c76bb39c44e873dae6c181eb00b698b3d1e4d73ae316cd8e50b002727e"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "Wait... did you hear that? \\N Yes! Let's go!",
+    "sha256": "fae8fa9268fe7b73c8ad362385b9bb0b10df8bbebe658dfcc30f468831901a00"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "Wait... did you hear that? \\N Yes! Let's go!",
+    "sha256": "8ec019c131bfee16fe3b0b9fc8657189d7c18e037b0b3cd2fe788cda8f576963"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "Wait... did you hear that? \\N Yes! Let's go!",
+    "sha256": "bf71169cdf4ec2431ad0a9b65e0eab667b77e8f58e3db7338df32c6584cad7da"
+  },
+  {
+    "provedor": "",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Café, résumé, naïve, façade — ação!",
+    "sha256": "293d36c82413da706b39f864074ef7190dbc9e8afc0c73c246a289ec7d065539"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Café, résumé, naïve, façade — ação!",
+    "sha256": "293d36c82413da706b39f864074ef7190dbc9e8afc0c73c246a289ec7d065539"
+  },
+  {
+    "provedor": "deepl",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Café, résumé, naïve, façade — ação!",
+    "sha256": "43cf09fe698142c2f1ce3822fcf2dd14caa1a5955cabadaf2694e4bc55eafcc5"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Café, résumé, naïve, façade — ação!",
+    "sha256": "7c35fd8ea40b789a6ed8d82cbc8215746d4175b0007b3b7302f9d42a487fea9f"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Café, résumé, naïve, façade — ação!",
+    "sha256": "f46ef66b0a1653d2919396e3373d8411459e677d97840dc83ec5cfd987496e14"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "♪ Opening theme ♪",
+    "sha256": "cdef1c99b48e5b1e94d01d10359a46e9cb2b3022f04e24d83d627eb5bc8adf4e"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "♪ Opening theme ♪",
+    "sha256": "607e6833befbc8570caf43b84c47c95e4684da22eb3e98c472e659a8d1669b9d"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "pt",
+    "texto": "♪ Opening theme ♪",
+    "sha256": "57d8411daa3245de9d397429664069f8fd65eaab6e983cdb1e34e9b24d17eecc"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "{\\an8}Top subtitle text",
+    "sha256": "2d41ee895074f2e4e708905bac32d8394fb36ca85b5774110a31db80eda01c54"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "{\\an8}Top subtitle text",
+    "sha256": "c5cce21d27c78177d7d980d563cb093ecb358e7ac3f3f0c07581453e4550b822"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "ja",
+    "dest_lang": "pt",
+    "texto": "{\\an8}Top subtitle text",
+    "sha256": "d07db822555b502349edafcf35ca8d1f21e65fb7d24253845588d96d147a29a8"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "<i>Italicized speech</i>",
+    "sha256": "b101c95e17e09dc0a3ce81aad831881af6cfa6988f32b32aae8985c3712a8c6e"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "<i>Italicized speech</i>",
+    "sha256": "ab33578fd69bbf2ebd279f3c296bffda0651b40ddd96678bc15b240a22472137"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "auto",
+    "dest_lang": "pt",
+    "texto": "<i>Italicized speech</i>",
+    "sha256": "b3959ed1ec10341e763392953295605a16815fab717ee1cf302c2737bc21e87d"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "   leading and trailing   ",
+    "sha256": "b043e72c9f4731faad3125cd0ee992592a42b02d231b89a862fd9b45f60a8d73"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "   leading and trailing   ",
+    "sha256": "3ec7097f840d87edf8fccca1a4693f134394566c20ba0acff0249da550ec2c45"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "en",
+    "dest_lang": "es",
+    "texto": "   leading and trailing   ",
+    "sha256": "dbbb862ae4030c41741fd2ff71de60f6f3e2ff869e3d88acfd2583eecc3f4d8b"
+  },
+  {
+    "provedor": "google",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Empty? No, 100% real: \"quote\" & 'single'.",
+    "sha256": "26aa1ef3f8674ae640c98de771473f9eb59f00c2ce1b197d647a4d433e59a4f3"
+  },
+  {
+    "provedor": "gemini:gemini-2.5-flash",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Empty? No, 100% real: \"quote\" & 'single'.",
+    "sha256": "41cb1d06121a1ce062908bdd4a08a41eee6657eb99885b07e7db5a6956a93984"
+  },
+  {
+    "provedor": "openai_compat:llama3",
+    "src_lang": "zh-cn",
+    "dest_lang": "en",
+    "texto": "Empty? No, 100% real: \"quote\" & 'single'.",
+    "sha256": "1914bf37357eb5cfdd4762ce6cd00b667918224ce8148a82e00605f1eb235159"
+  }
+]

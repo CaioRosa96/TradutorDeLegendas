@@ -1,0 +1,3 @@
+00:00:01:Primeira linha|Segunda linha
+00:00:05:<u>Sublinhado</u> com <font>tag</font>
+00:00:10:Final!

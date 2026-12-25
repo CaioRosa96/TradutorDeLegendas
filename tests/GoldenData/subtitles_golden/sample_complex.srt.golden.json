@@ -1,0 +1,46 @@
+{
+  "arquivo": "sample_complex.srt",
+  "formato_pysubs2": "srt",
+  "eventos": [
+    {
+      "type": "Dialogue",
+      "start_ms": 1000,
+      "end_ms": 3500,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "{\\i1}Hello, world!{\\i0}\\NSecond line here.",
+      "layer": 0
+    },
+    {
+      "type": "Dialogue",
+      "start_ms": 4000,
+      "end_ms": 5000,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "",
+      "layer": 0
+    },
+    {
+      "type": "Dialogue",
+      "start_ms": 6100,
+      "end_ms": 8200,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "{\\b1}Bold{\\b0} and {\\u1}underline{\\u0} and {\\s1}strike{\\s0}\\NYellow text stripped",
+      "layer": 0
+    }
+  ],
+  "saida_serializada": "1\n00:00:01,000 --> 00:00:03,500\n<i>Hello, world!</i>\nSecond line here.\n\n2\n00:00:04,000 --> 00:00:05,000\n\n\n3\n00:00:06,100 --> 00:00:08,200\nBold and <u>underline</u> and <s>strike</s>\nYellow text stripped\n\n"
+}

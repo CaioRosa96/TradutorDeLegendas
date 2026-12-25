@@ -1,0 +1,46 @@
+{
+  "arquivo": "sample_tmp.txt",
+  "formato_pysubs2": "tmp",
+  "eventos": [
+    {
+      "type": "Dialogue",
+      "start_ms": 1000,
+      "end_ms": 4046,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "Primeira linha\\NSegunda linha",
+      "layer": 0
+    },
+    {
+      "type": "Dialogue",
+      "start_ms": 5000,
+      "end_ms": 8716,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "{\\u1}Sublinhado com tag",
+      "layer": 0
+    },
+    {
+      "type": "Dialogue",
+      "start_ms": 10000,
+      "end_ms": 11572,
+      "style": "Default",
+      "name": "",
+      "margin_l": 0,
+      "margin_r": 0,
+      "margin_v": 0,
+      "effect": "",
+      "text": "Final!",
+      "layer": 0
+    }
+  ],
+  "saida_serializada": "00:00:01:Primeira linha|Segunda linha\n00:00:05:<u>Sublinhado com tag</u>\n00:00:10:Final!\n"
+}
